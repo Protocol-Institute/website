@@ -29,6 +29,10 @@ A few things to keep in mind:
 - Keep the single stylesheet (`css/style.css`) as the source of truth for all styles
 - Test pages by opening them directly in a browser — no server needed
 
+## Host API for subdomain apps
+
+The [Host API integration guide](docs/authentication.md#host-api-for-subdomain-apps) covers Institute sign-in, member lookups, and authorization groups for subdomain backends.
+
 ## Contact
 
 [team@protocol-institute.org](mailto:team@protocol-institute.org)
