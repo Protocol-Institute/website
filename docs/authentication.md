@@ -202,6 +202,19 @@ email address.
 | GET | `/api/host/people/{slug}` | `200 { person }`, or `404` |
 | GET | `/api/host/groups` | `200 { groups: [{ ref, title }] }`, the groups an app can grant rights to |
 
+Use `https://protocol-institute.org` as the production base URL. The following example runs in a subdomain app's backend. Keep the bearer secret in the app's server-side environment.
+
+```js
+const response = await fetch('https://protocol-institute.org/api/host/session', {
+  headers: {
+    Authorization: `Bearer ${env.HOST_API_SECRET}`,
+    Cookie: request.headers.get('Cookie') ?? '',
+  },
+});
+```
+
+A 401 from the session endpoint means the app cannot establish or revalidate the Institute session. A 401 from the other endpoints means the bearer credential was rejected. For access, ask the website maintainers to provision the app's server-side secret.
+
 `person` is `{ id, name, url, photo, type, operator, groups }`:
 - `id` is the member slug.
 - `url` is the public profile page, or `null` when `is_public = 0`.
