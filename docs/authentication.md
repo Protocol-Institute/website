@@ -129,7 +129,7 @@ here, the application is approved immediately without admin review.
 | POST | `/api/auth/logout` | No (reads cookie) | Delete session, clear cookie |
 | GET | `/api/members/me` | Session cookie | Return own profile or pending state |
 | POST | `/api/membership/request` | No (session set at step 2) | Submit membership application |
-| GET | `/api/host/session`, `/api/host/people/{slug}`, `/api/host/groups` | Host API secret | Who is signed in, for subdomain apps (see below) |
+| GET | `/api/host/session`, `/api/host/people/{slug}`, `/api/host/groups`, `/api/host/projects` | Host API secret | Who is signed in, for subdomain apps (see below) |
 
 ---
 
@@ -201,6 +201,7 @@ email address.
 | GET | `/api/host/session` | `200 { person }` for an approved member whose forwarded `Cookie` holds a valid `pi_session`; otherwise `401`, with the same body whether the cookie is missing, expired, forged or a pending applicant's |
 | GET | `/api/host/people/{slug}` | `200 { person }`, or `404` |
 | GET | `/api/host/groups` | `200 { groups: [{ ref, title }] }`, the groups an app can grant rights to |
+| GET | `/api/host/projects` | `200 { projects }` with approved PI projects whose BDFX enrollment is requested or active. See [BDFX project data](#bdfx-membership-and-project-data) |
 
 Use `https://protocol-institute.org` as the production base URL. The following example runs in a subdomain app's backend. Keep the bearer secret in the app's server-side environment.
 
@@ -233,6 +234,29 @@ INSERT INTO member_roles (member_slug, role) VALUES ('venkatesh-rao', 'blyg-auth
 
 The site gives a role no meaning. Each app decides what it allows. The blyg's owner, for
 example, maps `role:blyg-author` to posting rights in its settings.
+
+### BDFX membership and project data
+
+The groups endpoint lists `role:bdfx-partner` and `role:bdfx-contributor` even with an
+empty roster. The session and person endpoints return each role only for members
+explicitly assigned it in `member_roles`. PI admins manage both roles using the
+existing role-assignment process. BDFX decides what the groups permit. A PI
+contributor classification does not grant eligibility to claim from a specific
+fund. That eligibility is managed in BDFX.
+
+Migration 068 adds `project_bdfx_enrollments`, keyed by the project's numeric ID.
+The row holds who requested enrollment, when they requested it, the funding purpose,
+the optional planned budget in currency minor units, and a private review note.
+The states are `requested`, `active`, `declined`, and `withdrawn`. Use `active`
+with the BDFX fund reference after activation has been recorded in BDFX.
+The planned budget is for planning. Available balances and financial records
+come from BDFX.
+
+The Host API project response includes only `ref` (`pi-project:<id>`, stable across
+slug changes), `slug`, `title`, `ownerIds` (the current PI project lead, if present),
+and `enrollment: { status, fundRef }`. It excludes review notes and budget details.
+PI project-team membership does not grant BDFX fund permissions. The route uses
+app authorization and does not require an Institute browser session.
 
 **What an app must do.** Call `/api/host/session` with the visitor's current `Cookie` header
 at sign-in, then issue an app session cookie scoped to the app's host. Revalidate through
