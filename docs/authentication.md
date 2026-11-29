@@ -221,15 +221,26 @@ INSERT INTO member_roles (member_slug, role) VALUES ('venkatesh-rao', 'blyg-auth
 The site gives a role no meaning. Each app decides what it allows. The blyg's owner, for
 example, maps `role:blyg-author` to posting rights in its settings.
 
-**What an app must do.** Call `/api/host/session` when someone signs in to the app, then issue
-the app's own host-only session cookie. Re-check with `/api/host/people/{slug}` at least every
-15 minutes, so that logging out of the Institute site or losing a role takes effect there.
+**What an app must do.** Call `/api/host/session` with the visitor's current `Cookie` header
+at sign-in, then issue an app session cookie scoped to the app's host. Revalidate through
+`/api/host/session` at least every 15 minutes and before privileged writes. If the response
+is 401 or the returned member ID differs from the app session's member ID, invalidate the
+app session. Use the returned groups for authorization and deny privileged operations if
+revalidation fails. This detects Institute logout, expiry, and role revocation.
+`/api/host/people/{slug}` is for looking up bylines and roles independently of a session.
+
 Every subdomain is same-site with every other, so `SameSite=Lax` does not protect one from
 another. An app therefore checks `Origin` on every state-changing request.
 
+**Preview checks.** Use test members in an isolated database. Verify a valid session returns
+the expected posting role, then revoke the role and verify the next privileged request is
+denied. With a fresh valid session, log out of the Institute and confirm the next revalidation
+invalidates the app session. Repeat with an expired session. Verify an invalidly encoded
+session cookie gets the same 401 response as a missing cookie.
+
 **The secret.** One value, shared by the site and each app that uses the API. It is set with
 `wrangler pages secret put HOST_API_SECRET` here and as a Worker secret in each app. It is
-registered in `../admin/keys.md` and the PI `.env.keys` per the key protocol in `CLAUDE.md`.
+registered in `../admin/keys.md` and the PI `.env.keys` per the project key management protocol.
 
 ---
 

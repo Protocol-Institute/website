@@ -8,10 +8,15 @@ async function sha256hex(str) {
 
 export async function getSession(request, env) {
   const cookie = request.headers.get('Cookie') || '';
-  const match = cookie.match(/pi_session=([^;]+)/);
+  const match = cookie.match(/(?:^|;)[ \t]*pi_session=([^;]+)/);
   if (!match) return null;
 
-  const sessionValue = decodeURIComponent(match[1]);
+  let sessionValue;
+  try {
+    sessionValue = decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
   const colonIdx = sessionValue.indexOf(':');
   if (colonIdx === -1) return null;
 
