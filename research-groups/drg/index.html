@@ -58,9 +58,37 @@
 
       <div id="sig-resources"></div>
 
-      <h2 class="section-label">Meeting Archive &mdash; 12 sessions</h2>
+      <h2 class="section-label">Meeting Archive &mdash; 13 sessions</h2>
 
       <ul class="meeting-list" role="list">
+<li class="meeting-item">
+  <div class="meeting-date">November 26, 2026</div>
+  <div class="meeting-title"><a href="/research-groups/drg/2026-11-26-robotics-dataset-standards-discussion">Robotics Dataset Standards Discussion</a></div>
+  <div class="meeting-topics"><span class="meeting-topic">RLDS (Reinforcement Learning Dataset System) ecosystem and standards</span><span class="meeting-topic">Robot training data quality and best practices</span><span class="meeting-topic">Dataset sharing and generation frameworks</span><span class="meeting-topic">Robotics data market developments</span><span class="meeting-topic">Practical implementation through tutorials and experiments</span></div>
+  <p class="meeting-participants">Participants: anurajenp, rafa_0x, _vgr, sn37</p>
+  <p class="meeting-summary">This was a lighter working session: several participants admitted they hadn&#x27;t completed the reading, so the group gave brief individual reflections on robotics data formats and practical experience before discussing Rafa and Giovanni&#x27;s ongoing robotics/escrow experiment. Conversation touched on the difference between raw recording formats and training-ready formats, the viability of a robot data marketplace, data authenticity concerns, and scaling challenges for robot foundation models. The session closed with scheduling and next-steps logistics.</p>
+  <ul class="meeting-insights">
+    <li><strong>Rafa — robotics experiment with Giovanni (Univ. of Messina):</strong> Running an experiment producing robot data, with plans for zero-knowledge proofs so an external judge can privately verify data beyond deterministic checks. Also exploring private inference. Open question on their mind: whether there&#x27;s real demand to buy robot data in bulk and how contracts would work, especially given synthetic data from new models.</li>
+    <li><strong>Rafa — agent-to-agent settlement vision:</strong> Described a scenario where one person&#x27;s agent requests specific robot work (e.g., awkward arm movements, tipping over a robot, capturing telemetry) and another lab&#x27;s <em>agent</em> executes the task on real hardware, returning signed/certified data via an escrow service. Emphasis on tying financials to robot execution, with hardware signatures and lab certification stamping data as real. Noted the model could extend to drone deployments or tasks requiring human participation. Stressed this is an experiment, not a differentiated product play.</li>
+    <li><strong>Spencer — tooling and data practices:</strong> Shared extensive experience from university (ROS, ROS bags) and Honda. Proposed modernizing legacy automotive data practices, which were fragmented (each team collecting its own data, not centralized, not clean, poor visualizers). Set up Comma AI&#x27;s open-source developer tools (mentioned &quot;Cabana&quot; for reverse-engineering CAN messages) on test vehicles to demonstrate &quot;plug and play&quot; development — time-synced camera, GPS, IMU, and CAN streams letting engineers instantly find and review events (e.g., automatic emergency braking triggers). His takeaway: good data + good tooling is transformative, relevant to whether the group builds a dataset, a data standard, or data-as-a-service.</li>
+    <li><strong>Anuraj — dataset formats:</strong> Uses ROS bags and MCAP at work for data collection, visualization, and SLAM. Drew a distinction between raw recording formats (MCAP — all sensors at their recording rate) and training formats (LeRobot, RDLS), which chunk recordings into episodes and lose data in between. Argued the group should preserve an MCAP-style raw recording plus a pipeline that converts to various training requirements, keeping raw and training datasets separate.</li>
+    <li><strong>Market observations:</strong> Anuraj noted many dataset platforms are being built but are mostly closed, with companies running their own collection/training pipelines. Unlike LLMs (which have the internet), robot data has no equivalent large source, so companies build their own datasets at high cost — meaning smaller companies can&#x27;t train robot foundation models without open datasets. Hugging Face hosts many open robot datasets.</li>
+    <li><strong>Data authenticity:</strong> Rafa cited a friend at Anthropic saying upwards of ~30% of purchased data was suspicious/fake, framing authenticity verification as a key motivation for the signed/certified data approach.</li>
+  </ul>
+  <div class="meeting-links">
+    <div class="meeting-links-label">Links discussed</div>
+    <ul class="meeting-links-list">
+      <li><a href="https://research.google/blog/rlds-an-ecosystem-to-generate-share-and-use-datasets-in-reinforcement-learning/" target="_blank" rel="noopener noreferrer">research.google</a></li>
+      <li><a href="https://arxiv.org/abs/2111.02767" target="_blank" rel="noopener noreferrer">arxiv.org</a></li>
+      <li><a href="https://arxiv.org/html/2310.08864v9" target="_blank" rel="noopener noreferrer">arxiv.org</a></li>
+      <li><a href="https://www.roboticscenter.ai/blog/what-makes-good-robot-training-data" target="_blank" rel="noopener noreferrer">www.roboticscenter.ai</a></li>
+      <li><a href="https://colab.research.google.com/github/google-research/rlds/blob/main/rlds/examples/rlds_tutorial.ipynb" target="_blank" rel="noopener noreferrer">colab.research.google.com</a></li>
+      <li><a href="https://www.roboticscenter.ai/blog/future-of-robot-data-market-2026" target="_blank" rel="noopener noreferrer">www.roboticscenter.ai</a></li>
+    </ul>
+  </div>
+  <a href="https://discord.com/channels/1082444651946049567/1575096468656619651" class="meeting-discord" target="_blank" rel="noopener noreferrer">View discussion in Discord →</a>
+</li>
+
 <li class="meeting-item">
   <div class="meeting-date">October 29, 2026</div>
   <div class="meeting-title"><a href="/research-groups/drg/2026-10-29-drg-11-capture-the-flag-game-deployment-and-first-captu">DRG#11 Capture the Flag Game - Deployment and First Capture</a></div>
