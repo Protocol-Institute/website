@@ -1,7 +1,6 @@
 // POST /api/membership/request
 // Handles new member registration form submission.
-// Auto-approves without admin review if the email matches a CRM contact
-// or the applicant lists PiBoWriMo as a qualifying event.
+// Auto-approves without admin review if the email matches a CRM contact.
 
 import { EVENT_TAGS } from '../../_shared/tags.js';
 import { normalizeGithubUser } from '../../_shared/github-user.js';
@@ -80,16 +79,14 @@ export async function onRequestPost({ request, env }) {
     applicant_notes || null
   ).run();
 
-  // Auto-approve if the email is a known CRM contact, or the applicant claims a sprint
-  // (self-attested, open-tag programs — see migrations 061, 065)
+  // Auto-approve if the email is a known CRM contact
   try {
     const crm = await env.DB.prepare(
       'SELECT affiliations FROM crm_contacts WHERE email = ?'
     ).bind(email).first();
-    const viaSprint = validEvents.includes('tag_pibowrimo') || validEvents.includes('tag_blygger_hackathon');
 
-    if (crm || viaSprint) {
-      const aff = crm ? (crm.affiliations || '') : '';
+    if (crm) {
+      const aff = crm.affiliations || '';
       const tagSet = new Set(validEvents);
       for (const [label, col] of Object.entries(CRM_TAG_MAP)) {
         if (aff.includes(label)) tagSet.add(col);
@@ -131,7 +128,7 @@ export async function onRequestPost({ request, env }) {
 
       await env.DB.prepare(
         `UPDATE membership_requests SET status = 'approved', reviewed_at = ?, admin_notes = ? WHERE email = ?`
-      ).bind(new Date().toISOString(), crm ? 'Auto-approved: matched CRM' : `Auto-approved: ${validEvents.includes('tag_blygger_hackathon') ? 'Blygger Hackathon' : 'PiBoWriMo'}`, email).run();
+      ).bind(new Date().toISOString(), 'Auto-approved: matched CRM', email).run();
 
       await sendWelcomeEmail(env, email, name.split(' ')[0]);
       return Response.json({ ok: true, auto_approved: true });
