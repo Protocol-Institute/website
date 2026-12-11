@@ -2713,6 +2713,26 @@
           "html": "Wrangler failed silently in a scratch worktree, where the checkout's credentials are absent: two R2 uploads and a D1 export reported nothing useful through <code>tail</code>. The pages deployed first, the edge cached 404s for the images, and a <code>?v=1</code> token was needed. Build and commit in the worktree, but run wrangler from the main checkout and check its output."
         }
       ]
+    },
+    {
+      "id": 72,
+      "sort_key": 72.0,
+      "label": "Session 72",
+      "title": "Local Python environment for the PDF scripts",
+      "date": "2026-12-10",
+      "time_pt": "",
+      "tracks": [
+        "operations"
+      ],
+      "costs_usd": {},
+      "vector_counts": {},
+      "deployed": false,
+      "items": [
+        {
+          "title": "PDF scripts have their own environment",
+          "html": "Homebrew's <code>python3</code> jumped from 3.14 to 3.15 and left its packages behind, breaking <code>make_brochure.py</code> and local runs of <code>scripts/pitch/build_pitch.py</code>. Both now run from <code>~/.local/venvs/pi-website</code>, built on Python 3.14 and kept outside Dropbox. The other scripts use only the standard library and stay on Homebrew's Python. The live prospectus was never affected, because its GitHub Action installs its own packages. The requirements file is in <code>scripts/</code> so that Cloudflare Pages does not install it on every deploy."
+        }
+      ]
     }
   ]
 }

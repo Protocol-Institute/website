@@ -1,13 +1,13 @@
-#!/opt/homebrew/bin/python3
+#!/Users/Venkat/.local/venvs/pi-website/bin/python
 """Generate the Protocol Symposium 2026 program brochure as a PDF.
 
 D1 is the source of truth for the schedule, so this script reads it live via
 wrangler, renders a print-styled HTML document, and hands that to WeasyPrint.
 Rerun it after any schedule change; nothing here is hand-maintained.
 
-    /opt/homebrew/bin/python3 make_brochure.py                 # -> symposium-2026-program.pdf
-    /opt/homebrew/bin/python3 make_brochure.py --html-only     # inspect the HTML in a browser
-    /opt/homebrew/bin/python3 make_brochure.py --page-size letter
+    ~/.local/venvs/pi-website/bin/python make_brochure.py                 # -> symposium-2026-program.pdf
+    ~/.local/venvs/pi-website/bin/python make_brochure.py --html-only     # inspect the HTML in a browser
+    ~/.local/venvs/pi-website/bin/python make_brochure.py --page-size letter
 
 Brand fonts are not installed on this machine, so they are fetched from Google
 Fonts as TTF (an old User-Agent gets TTF rather than woff2, which avoids a

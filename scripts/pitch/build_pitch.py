@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/Users/Venkat/.local/venvs/pi-website/bin/python
 """Assemble the Institute overview (/pitch): HTML fragment + PDF, uploaded to R2.
 
 Sources, in one place each:
@@ -12,12 +12,12 @@ the last build, so the scheduled run (.github/workflows/pitch-build.yml) is chea
 Directives (alone on a line): {{team}} {{research-leads}} {{research-groups}} {{roadmap-projects}}
 {{page:static/<key>}}. Inline: {{group-count}} {{roadmap-count}} {{date}} (date of the build; unchanged documents keep theirs).
 
-  python3 scripts/pitch/build_pitch.py                     # build + upload if changed
-  python3 scripts/pitch/build_pitch.py --force
-  python3 scripts/pitch/build_pitch.py --source-file pitch-private/source.md --no-upload   # local preview
-  python3 scripts/pitch/build_pitch.py --skip-checks       # build although entries break the word-count limits
+  ~/.local/venvs/pi-website/bin/python scripts/pitch/build_pitch.py                     # build + upload if changed
+  ~/.local/venvs/pi-website/bin/python scripts/pitch/build_pitch.py --force
+  ~/.local/venvs/pi-website/bin/python scripts/pitch/build_pitch.py --source-file pitch-private/source.md --no-upload   # local preview
+  ~/.local/venvs/pi-website/bin/python scripts/pitch/build_pitch.py --skip-checks       # build although entries break the word-count limits
 
-Requires: markdown, weasyprint; wrangler + CLOUDFLARE_API_TOKEN (D1 read, R2 write) unless --source-file/--no-upload.
+Requires: markdown, weasyprint (locally, the venv above; see AGENTS.md > Local Python); wrangler + CLOUDFLARE_API_TOKEN (D1 read, R2 write) unless --source-file/--no-upload.
 """
 from zoneinfo import ZoneInfo
 import argparse, datetime, hashlib, html, json, os, re, subprocess, sys, tempfile, urllib.request

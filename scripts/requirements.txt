@@ -1,0 +1,5 @@
+# For make_brochure.py and scripts/pitch/build_pitch.py. Kept out of the repo root: Cloudflare Pages
+# installs a root requirements.txt during deploys. Environment: see "Local Python" in AGENTS.md.
+weasyprint
+pillow
+markdown

@@ -1303,3 +1303,13 @@ A build log for protocol-institute.org — how the static site was built, what i
 - Wrangler failed silently in a scratch worktree, where the checkout's credentials are absent: two R2 uploads and a D1 export reported nothing useful through `tail`. The pages deployed first, the edge cached 404s for the images, and a `?v=1` token was needed. Build and commit in the worktree, but run wrangler from the main checkout and check its output.
 
 ---
+
+## Session 72: Local Python environment for the PDF scripts
+
+*2026-12-10*
+
+**Tracks:** operations
+
+- Homebrew's `python3` jumped from 3.14 to 3.15 and left its packages behind, breaking `make_brochure.py` and local runs of `scripts/pitch/build_pitch.py`. Both now run from `~/.local/venvs/pi-website`, built on Python 3.14 and kept outside Dropbox. The other scripts use only the standard library and stay on Homebrew's Python. The live prospectus was never affected, because its GitHub Action installs its own packages. The requirements file is in `scripts/` so that Cloudflare Pages does not install it on every deploy.
+
+---

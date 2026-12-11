@@ -394,6 +394,20 @@ Without `www.youtube.com` there the player renders as a grey broken box **and
 logs no violation in the page's own console**, which is a slow thing to diagnose
 from the symptom. Anything else the site ever embeds needs the same treatment.
 
+## Local Python
+
+`make_brochure.py` and `scripts/pitch/build_pitch.py` need packages, so they run in their own environment at
+`~/.local/venvs/pi-website` (Python 3.14, outside Dropbox), not Homebrew's `python3`, whose packages vanish on version
+jumps. Every other script uses only the standard library. The prospectus's GitHub Action installs its own packages.
+To rebuild (e.g. if Homebrew removes `python@3.14`):
+
+```bash
+/opt/homebrew/bin/python3.14 -m venv ~/.local/venvs/pi-website
+~/.local/venvs/pi-website/bin/python -m pip install -r scripts/requirements.txt
+```
+
+The file stays in `scripts/` because Cloudflare Pages installs a root `requirements.txt` during deploys.
+
 ## PDF programme
 
 `make_brochure.py` renders the Protocol Symposium 2026 programme as a PDF. It
@@ -402,8 +416,8 @@ hand-maintained), builds a print-styled HTML document and hands it to
 WeasyPrint. **Regenerate it rather than editing anything downstream.**
 
 ```bash
-/opt/homebrew/bin/python3 make_brochure.py            # -> symposium-2026-program.pdf
-/opt/homebrew/bin/python3 make_brochure.py --html-only # inspect the intermediate HTML
+~/.local/venvs/pi-website/bin/python make_brochure.py            # -> symposium-2026-program.pdf
+~/.local/venvs/pi-website/bin/python make_brochure.py --html-only # inspect the intermediate HTML
 ```
 
 The PDF, the intermediate HTML and `.brochure-cache/` (brand fonts and cover
