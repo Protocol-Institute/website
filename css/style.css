@@ -816,6 +816,12 @@ a.project-theme-tag:hover { background: #EEF4F3; }
 .home-banner--blygger .home-banner-text { color: #4A4B50; max-width: 26rem; }
 .home-banner--blygger .home-banner-cta { border-color: #D95A1F; background: transparent; color: #D95A1F; }
 .home-banner--blygger:hover .home-banner-cta { background: #D95A1F; color: #FAFAF7; }
+/* Seasonal greetings: procedural art from scripts/banners/make_season_banners.py. A banner with
+   data-from or data-until shows only between those dates (script in index.html). */
+.home-banner--season { background: #12383B url('/assets/season-2026.webp') right center / cover no-repeat; }
+.home-banner--newyear { background: #1D1A40 url('/assets/newyear-2027.webp') right center / cover no-repeat; }
+.home-banner--season::before, .home-banner--newyear::before { content: none; }
+.home-banner[data-from]:not(.is-current), .home-banner[data-until]:not(.is-current) { display: none; }
 /* The same banner as an event page's header (events/pibowrimo-2026): not a link,
    no button, and the h1 keeps the banner's type rather than .page-header h1's. */
 .page-header--banner { padding-top: 0.5rem; border-bottom: none; }
@@ -830,6 +836,9 @@ a.project-theme-tag:hover { background: #EEF4F3; }
     background: linear-gradient(180deg, rgba(24,29,76,0.92) 0%, rgba(24,29,76,0.75) 42%, rgba(24,29,76,0) 72%);
   }
   .home-banner-title { font-size: 2rem; }
+  .home-banner--season, .home-banner--newyear { background-position: 88% center; }
+  .home-banner--season::before { content: ''; background: linear-gradient(180deg, rgba(14,42,46,0.95) 0%, rgba(14,42,46,0.8) 38%, rgba(14,42,46,0) 62%); }
+  .home-banner--newyear::before { content: ''; background: linear-gradient(180deg, rgba(20,22,56,0.95) 0%, rgba(20,22,56,0.8) 38%, rgba(20,22,56,0) 62%); }
 }
 
 .home-notice { margin: -0.75rem 0 1.75rem; padding: 0.7rem 1rem; border-left: 3px solid #2A6B6B; background: #EEF4F3; font-size: 1rem; color: #1A1A1A; }
@@ -2813,6 +2822,7 @@ a.project-theme-tag:hover { background: #EEF4F3; }
 }
 /* The site-wide margin reset strips <dialog>'s own centring; restore it. */
 .pi-modal { margin: auto; }
+.form-btn[hidden] { display: none; }
 .pi-modal [hidden] { display: none !important; }
 .pi-modal::backdrop { background: rgba(26, 26, 26, 0.45); }
 .pi-modal-title {

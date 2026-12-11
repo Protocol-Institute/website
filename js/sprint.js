@@ -88,6 +88,7 @@
     $('sprint-window').textContent = !w.started ? 'The leaderboard starts counting at kickoff.'
       : (w.ended ? 'The hackathon has ended. Final standings below.'
         : `Counts refresh about every 10 minutes.${updated === null ? '' : ` Last updated ${updated} min ago.`}`);
+    $('sprint-add').hidden = w.ended;
     $('sprint-count').textContent = '(' + leaderboard.length + ')';
     $('sprint-unit').textContent = unit[0].toUpperCase() + unit.slice(1);
     $('sprint-body').innerHTML = leaderboard.length

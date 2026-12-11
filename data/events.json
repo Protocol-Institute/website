@@ -9,8 +9,7 @@
     "location": "Online (Zoom and Discord)",
     "short_description": "The Blygger protocol developer launch: an online kickoff followed by a week of asynchronous hacking, with a commit leaderboard.",
     "image": null,
-    "resources_url": null,
-    "status": "upcoming"
+    "resources_url": null
   },
   {
     "id": "pibowrimo-2026",
@@ -22,8 +21,7 @@
     "location": "Online (Discord)",
     "short_description": "Protocol Institute Book Writing Month — the Institute's first book-writing month, inspired by the old NaNoWriMo — a mostly asynchronous month on Discord for anyone with a protocol-themed book underway or in mind, with coworking sessions, peer mentorship and mutual accountability.",
     "image": null,
-    "resources_url": null,
-    "status": "upcoming"
+    "resources_url": null
   },
   {
     "id": "protocol-symposium-2026",

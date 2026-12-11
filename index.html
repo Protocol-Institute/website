@@ -6,7 +6,7 @@
   <title>The Protocol Institute</title>
   <meta name="description" content="An independent research organization dedicated to the study of protocols.">
   <link rel="icon" href="/assets/logo-static.png" type="image/png">
-  <link rel="stylesheet" href="/css/style.css?v=69">
+  <link rel="stylesheet" href="/css/style.css?v=71">
 </head>
 <body>
 
@@ -24,14 +24,14 @@
            /pages/edit?key=static/home. This HTML is the fallback if the fetch fails. -->
       <div data-page-key="static/home" data-edit="header">
 
-      <a class="home-banner home-banner--blygger" href="/events/blygger-hackathon-2026/">
-        <img class="home-banner-logo" src="/assets/blygger-logo.png" alt="Blygger">
-        <span class="home-banner-title">Hackathon 2026</span>
-        <span class="home-banner-text">The Blygger protocol developer launch, with a week of hacking and a commit leaderboard<br><span class="nowrap">November 20&ndash;27</span></span>
-        <span class="home-banner-cta">Join here &rarr;</span>
-      </a>
-
-      <p class="home-notice"><span class="home-notice-tag">New!</span> Protocol Symposium videos are now available &mdash; <a class="nowrap" href="/events/protocol-symposium-2026/">check them out here &rarr;</a></p>
+      <div class="home-banner home-banner--season" data-until="2027-01-01">
+        <span class="home-banner-title">Season&rsquo;s Greetings!</span>
+        <span class="home-banner-text">from the Protocol Institute</span>
+      </div>
+      <div class="home-banner home-banner--newyear" data-from="2027-01-01">
+        <span class="home-banner-title">Happy New Year 2027!</span>
+        <span class="home-banner-text">from the Protocol Institute</span>
+      </div>
 
       <div class="about-body">
         <p>The Protocol Institute is a research, education, media, and scene-making organization dedicated to advancing protocols and protocolization worldwide.</p>
@@ -40,12 +40,12 @@
       <div class="home-explore">
         <p>Explore PI's activities:</p>
         <ul>
-          <li><a href="/events/pibowrimo-2026/">PiBoWriMo 2026</a> — <strong>Concludes November 30!</strong></li>
           <li><a href="/research">Projects</a> — community research projects and open challenges</li>
           <li><a href="/research-groups">Research Groups</a> — ongoing working groups on active protocol research topics</li>
           <li><a href="/programs/research-roadmap/2027">Research Roadmap 2027</a> — the projects our research groups propose for 2027</li>
           <li><a href="https://protocolized.io">Protocolized</a> — PI's magazine on protocols and protocolization</li>
           <li><a href="/events/protocol-symposium-2026/">Protocol Symposium 2026</a> — recordings and transcripts from September's symposium on New Nature</li>
+          <li><a href="/events/pibowrimo-2026/">PiBoWriMo 2026</a> and <a href="/events/blygger-hackathon-2026/">Blygger Hackathon 2026</a> — final standings from November's events</li>
           <li><a href="https://discord.gg/Aj5FbGsNYV">Discord</a> — join the PI community conversation</li>
         </ul>
       </div>
@@ -58,6 +58,21 @@
 
 </div>
 
+<script>
+// Dated banners: data-from / data-until are Pacific dates, until exclusive. The admin-editable
+// home markdown can carry them too, so this reruns when page-blocks.js replaces the fallback.
+(function () {
+  function show() {
+    var today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+    document.querySelectorAll('.home-banner[data-from], .home-banner[data-until]').forEach(function (el) {
+      var from = el.getAttribute('data-from'), until = el.getAttribute('data-until');
+      el.classList.toggle('is-current', (!from || today >= from) && (!until || today < until));
+    });
+  }
+  show();
+  document.querySelector('[data-page-key="static/home"]').addEventListener('pageblock:render', show);
+}());
+</script>
 <script src="/js/main.js"></script>
 <script src="/js/markdown.js?v=58"></script>
 <script src="/js/page-blocks.js?v=58"></script>
