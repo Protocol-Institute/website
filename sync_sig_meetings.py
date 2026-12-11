@@ -115,6 +115,11 @@ def parse_ical_blocks(text):
             if key_base == "DTSTART":
                 current['DTSTART_RAW'] = value
                 current['DTSTART_TZID'] = tzid
+            elif key_base == "EXDATE":
+                # Repeats once per cancelled date, and one line may list several.
+                current.setdefault('EXDATES', []).extend((v, tzid) for v in value.split(','))
+            elif key_base == "RECURRENCE-ID":
+                current['RECURRENCE_ID'] = (value, tzid)
             else:
                 current[key_base] = value
             last_key = key_base
@@ -152,7 +157,33 @@ def parse_rrule(rrule_str, dtstart_raw):
     return (interval, day, until)
 
 
-def expand_occurrences(dtstart_raw, tzid, interval_weeks, count=30, until=None):
+def to_utc_iso(raw, tzid):
+    """An iCal date-time (its own Z, a TZID, or neither = UTC) as a UTC ISO string."""
+    tz = timezone.utc if raw.endswith('Z') or not tzid else ZoneInfo(tzid)
+    dt = datetime.strptime(raw.rstrip('Z'), "%Y%m%dT%H%M%S").replace(tzinfo=tz)
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def exceptions_for(event, events):
+    """Return (cancelled, moved) for one series: the UTC times that should not happen, and
+    the UTC times added in their place. Google writes a deleted meeting as EXDATE on the
+    series, and an edited one as a separate VEVENT sharing its UID, with a RECURRENCE-ID."""
+    cancelled = {to_utc_iso(v, tz) for v, tz in event.get('EXDATES', [])}
+    moved = set()
+    for other in events:
+        if other.get('UID') != event.get('UID') or 'RECURRENCE_ID' not in other:
+            continue
+        original = to_utc_iso(*other['RECURRENCE_ID'])
+        start = to_utc_iso(other['DTSTART_RAW'], other['DTSTART_TZID'])
+        if other.get('STATUS') == 'CANCELLED':
+            cancelled.add(original)
+        elif start != original:
+            cancelled.add(original)
+            moved.add(start)
+    return cancelled, moved
+
+
+def expand_occurrences(dtstart_raw, tzid, interval_weeks, count=30, until=None, cancelled=()):
     """
     Expand the recurring event to the next `count` UTC ISO datetimes, or
     fewer if `until` (a UTC datetime) cuts the series off first.
@@ -185,11 +216,13 @@ def expand_occurrences(dtstart_raw, tzid, interval_weeks, count=30, until=None):
         dt_naive += step
 
     results = []
-    for _ in range(count):
+    while len(results) < count:
         occ_utc = to_utc(dt_naive)
         if until and occ_utc > until:
             break
-        results.append(occ_utc.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        iso = occ_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if iso not in cancelled:
+            results.append(iso)
         dt_naive += step
 
     return results
@@ -204,6 +237,7 @@ def main():
     print(f"Parsed {len(events)} VEVENTs")
 
     sigs = {}
+    ics_extra = {}   # slug -> (first regular start, cancelled times, moved-to times)
     for ev in events:
         summary = ev.get('SUMMARY', '')
         rrule = ev.get('RRULE', '')
@@ -241,7 +275,12 @@ def main():
             continue
 
         interval, day, until = rr
-        occurrences = expand_occurrences(dtstart_raw, dtstart_tzid, interval, until=until)
+        cancelled, moved = exceptions_for(ev, events)
+        occurrences = expand_occurrences(dtstart_raw, dtstart_tzid, interval, until=until, cancelled=cancelled)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        moved = sorted(m for m in moved if m >= today)
+        regular_start = occurrences[0] if occurrences else None
+        occurrences = sorted(set(occurrences) | set(moved))
 
         if not occurrences:
             print(f"  {slug}: series has ended (UNTIL {until}) — no future occurrences, skipping")
@@ -255,6 +294,10 @@ def main():
             "duration_minutes": duration_minutes,
             "_calendar_summary": summary,
         }
+        # For the .ics file only; not in the JSON.
+        ics_extra[slug] = (regular_start, sorted(c for c in cancelled if c >= (regular_start or today)), moved)
+        if ics_extra[slug][1]:
+            print(f"    skipping cancelled or moved: {', '.join(ics_extra[slug][1])}")
         print(f"  {slug}: {day} every {interval}w — {len(occurrences)} occurrences from {occurrences[0]}"
               + (f" (ends {until.date()})" if until else ""))
 
@@ -288,10 +331,10 @@ def main():
         print(f"\nWARNING: no entry found for: {', '.join(missing)}")
         print("Add these to MANUAL_SIGS in sync_sig_meetings.py.")
 
-    write_ics_files(sigs, output["synced"])
+    write_ics_files(sigs, output["synced"], ics_extra)
 
 
-def write_ics_files(sigs, synced_date):
+def write_ics_files(sigs, synced_date, ics_extra):
     """Write one .ics file per SIG with a RRULE so calendar apps import the full series."""
     out_dir = Path("calendar/sigs")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -302,7 +345,9 @@ def write_ics_files(sigs, synced_date):
         if not sig.get("occurrences"):
             continue
         name, url = SIG_DISPLAY.get(slug, (slug.upper(), f"https://protocol-institute.org/research-groups/{slug}/"))
-        dtstart = sig["occurrences"][0].replace("-", "").replace(":", "")  # → 20260626T170000Z
+        compact = lambda iso: iso.replace("-", "").replace(":", "")  # → 20260626T170000Z
+        regular_start, cancelled, moved = ics_extra.get(slug, (None, [], []))
+        dtstart = compact(regular_start or sig["occurrences"][0])
         byday = DAY_TO_BYDAY.get(sig["day"], "MO")
         interval = sig["interval_weeks"]
         freq_word = "weekly" if interval == 1 else f"every {interval} weeks"
@@ -327,6 +372,8 @@ def write_ics_files(sigs, synced_date):
             f"DTSTART:{dtstart}",
             f"DURATION:{duration}",
             f"RRULE:{rrule}",
+            *(f"EXDATE:{compact(c)}" for c in cancelled),
+            *(f"RDATE:{compact(m)}" for m in moved),
             f"SUMMARY:{name}",
             f"DESCRIPTION:Protocol Institute — meets {freq_word}. See {url} for details.",
             f"URL:{url}",
