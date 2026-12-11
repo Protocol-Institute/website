@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard — The Protocol Institute</title>
   <link rel="icon" href="/assets/logo-static.png" type="image/png">
-  <link rel="stylesheet" href="/css/style.css?v=58">
+  <link rel="stylesheet" href="/css/style.css?v=73">
   <style>
     .admin-tabs { display:flex; gap:0; border-bottom:2px solid #E0DDD8; margin-bottom:2rem; flex-wrap:wrap; }
     .admin-tab {
@@ -89,6 +89,7 @@
           <button class="admin-tab" data-tab="member-directory">Member Directory</button>
           <button class="admin-tab" data-tab="pending-projects">Pending Affiliations</button>
           <button class="admin-tab" data-tab="programs">Programs</button>
+          <button class="admin-tab" data-tab="infrastructure">Infrastructure Beta</button>
           <button class="admin-tab" data-tab="voting-analytics">Voting Analytics</button>
         </div>
 
@@ -131,6 +132,88 @@
             <button type="submit" class="form-btn form-btn--inline">Create</button>
           </form>
           <p class="form-msg" id="na-msg" style="display:none;"></p>
+        </div>
+
+        <div class="admin-panel" id="panel-infrastructure">
+          <section class="beta-preview" aria-labelledby="role-requests-title">
+            <h2 id="role-requests-title">BDFX role requests</h2>
+            <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+            <div class="beta-preview-row">
+              <div><strong>Example member</strong><p>Requested BDFX Partner · Pending review</p></div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Approve</button>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Decline</button>
+              </div>
+            </div>
+            <div class="beta-preview-row">
+              <div>
+                <strong>Example contributor</strong>
+                <p>Requested BDFX Contributor · Pending review</p>
+                <p>Research tooling · Protocol field guide · General contributions (BDFX General Fund)</p>
+              </div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Review contribution requests</button>
+              </div>
+            </div>
+            <p>Review each requested project or the General Fund separately. BDFX fund owners manage claim eligibility.</p>
+            <p>To assign or revoke roles directly, open a member in the Member Directory tab.</p>
+          </section>
+
+          <section class="beta-preview" aria-labelledby="project-enrollments-title">
+            <h2 id="project-enrollments-title">BDFX project enrollments</h2>
+            <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+            <div class="beta-preview-row">
+              <div><strong>Example project</strong><p>Pending review · Research tooling · Planned budget USD 1,500</p></div>
+            </div>
+            <fieldset disabled aria-label="Project enrollment review preview">
+              <div class="beta-preview-grid">
+                <div class="form-group">
+                  <label class="form-label" for="bdfx-review-note">Private review note</label>
+                  <textarea class="form-textarea" id="bdfx-review-note" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bdfx-fund-ref">BDFX fund reference</label>
+                  <input class="form-input" id="bdfx-fund-ref" placeholder="Required to activate">
+                </div>
+              </div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Activate enrollment</button>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Decline enrollment</button>
+              </div>
+            </fieldset>
+          </section>
+
+          <section class="beta-preview" aria-labelledby="oauth-clients-title">
+            <h2 id="oauth-clients-title">OAuth clients</h2>
+            <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+            <div class="beta-preview-row">
+              <div><strong>BDFX</strong><p>Example client · Sign in with PI · Project and group access · Action signing</p></div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Rotate client secret</button>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Disable client</button>
+              </div>
+            </div>
+            <fieldset disabled aria-label="OAuth client registration preview">
+              <div class="beta-preview-grid">
+                <div class="form-group">
+                  <label class="form-label" for="oauth-client-name">App name</label>
+                  <input class="form-input" id="oauth-client-name">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="oauth-callback">HTTPS callback URL</label>
+                  <input class="form-input" type="url" id="oauth-callback" placeholder="https://app.example/callback">
+                </div>
+              </div>
+              <div class="form-checkbox-group">
+                <label class="form-checkbox"><input type="checkbox"> Sign in with PI</label>
+                <label class="form-checkbox"><input type="checkbox"> Read project and group authority</label>
+                <label class="form-checkbox"><input type="checkbox"> Request PI-hosted action signatures</label>
+              </div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Register OAuth client</button>
+              </div>
+            </fieldset>
+          </section>
         </div>
 
         <!-- Tab: Voting Analytics -->
@@ -372,6 +455,17 @@
         <label class="edit-checkbox"><input type="checkbox" data-field="welcome_sent" ${m.welcome_sent?'checked':''}> Welcome sent</label>
         <div class="edit-section-label">Event tags</div>
         <div class="edit-checkbox-grid">${tagChecks}</div>
+        <fieldset class="beta-preview admin-role-preview" disabled aria-label="BDFX role assignment preview">
+          <h3>BDFX roles</h3>
+          <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+          <div class="form-checkbox-group">
+            <label class="form-checkbox"><input type="checkbox"> BDFX Partner</label>
+            <label class="form-checkbox"><input type="checkbox"> BDFX Contributor</label>
+          </div>
+          <div class="beta-preview-actions">
+            <button type="button" class="form-btn form-btn--secondary" disabled>Update roles</button>
+          </div>
+        </fieldset>
         <div class="edit-actions">
           <button class="form-btn save-btn" data-slug="${esc(m.slug)}">Save changes</button>
           <button class="form-btn form-btn--secondary" onclick="cancelEdit()">Cancel</button>

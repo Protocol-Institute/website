@@ -6,7 +6,7 @@
   <title>Edit Profile — The Protocol Institute</title>
   <meta name="description" content="Edit your Protocol Institute member profile.">
   <link rel="icon" href="/assets/logo-static.png" type="image/png">
-  <link rel="stylesheet" href="/css/style.css?v=58">
+  <link rel="stylesheet" href="/css/style.css?v=73">
 </head>
 <body>
 
@@ -146,6 +146,89 @@
             </div>
           </div>
 
+          <div id="member-infrastructure-preview" data-guard-skip hidden>
+            <section class="beta-preview" aria-labelledby="member-bdfx-title">
+              <h2 id="member-bdfx-title">BDFX participation</h2>
+              <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+              <p>PI admins review participation requests. BDFX fund owners manage eligibility to file claims.</p>
+              <div class="beta-preview-row">
+                <div><strong>BDFX Partner</strong><p>For members taking part in BDFX governance.</p></div>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Request Partner</button>
+              </div>
+              <div class="beta-preview-row">
+                <div><strong>BDFX Contributor</strong><p>Request permission to contribute to one or more specific projects, to general contributions, or to both.</p></div>
+              </div>
+              <fieldset disabled aria-label="BDFX contribution choices preview">
+                <div class="form-group">
+                  <label class="form-label" for="bdfx-contribution-project">Find an active BDFX project</label>
+                  <input class="form-input" type="search" id="bdfx-contribution-project" placeholder="Search active BDFX projects">
+                  <p class="form-hint">Only projects with active BDFX enrollment appear here. Example choices are shown below.</p>
+                </div>
+                <div class="form-checkbox-group">
+                  <label class="form-checkbox"><input type="checkbox" checked> Research tooling</label>
+                  <label class="form-checkbox"><input type="checkbox"> Protocol field guide</label>
+                </div>
+                <div class="beta-preview-row">
+                  <div>
+                    <label class="form-checkbox"><input type="checkbox"> General contributions</label>
+                    <p>Contribute through the BDFX General Fund without choosing a project.</p>
+                  </div>
+                </div>
+                <div class="beta-preview-actions">
+                  <button type="button" class="form-btn form-btn--secondary" disabled>Submit Contributor request</button>
+                </div>
+              </fieldset>
+            </section>
+
+            <section class="beta-preview" aria-labelledby="passkeys-title">
+              <h2 id="passkeys-title">Passkeys</h2>
+              <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+              <p>Use a PI passkey to sign in and to sign specific actions in apps that support PI signing.</p>
+              <div class="beta-preview-row">
+                <div><strong>Laptop passkey</strong><p>Example credential · added on 29 November</p></div>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Remove passkey</button>
+              </div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Add passkey</button>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Recover access</button>
+              </div>
+            </section>
+
+            <section class="beta-preview" aria-labelledby="app-access-title">
+              <h2 id="app-access-title">Connected apps and API tokens</h2>
+              <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+              <div class="beta-preview-row">
+                <div><strong>BDFX</strong><p>Example OAuth grant · PI identity, project and group access</p></div>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Revoke app access</button>
+              </div>
+              <div class="beta-preview-row">
+                <div><strong>Reporting script</strong><p>Example manual token · project read access</p></div>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Revoke token</button>
+              </div>
+              <fieldset disabled aria-label="Manual API token preview">
+                <div class="beta-preview-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="api-token-label">Token name</label>
+                    <input class="form-input" id="api-token-label" placeholder="e.g. Reporting script">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="api-token-expiry">Expires after</label>
+                    <select class="form-select" id="api-token-expiry">
+                      <option>7 days</option><option>30 days</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="form-checkbox"><input type="checkbox"> Read projects and research groups</label>
+                <div class="beta-preview-actions">
+                  <button type="button" class="form-btn form-btn--secondary" disabled>Generate API token</button>
+                </div>
+              </fieldset>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Revoke all app access and tokens</button>
+              </div>
+            </section>
+          </div>
+
           <!-- Admin-only fields -->
           <div id="admin-fields-group" style="display:none;margin-top:1.75rem;padding-top:1.25rem;border-top:2px solid #2A6B6B;">
             <p class="form-section-title" style="color:#2A6B6B;">Admin <span style="font-size:0.75em;font-weight:400;color:#8A8A8A;">— only visible to you and other admins</span></p>
@@ -216,6 +299,8 @@
 
   function populateForm(profile) {
     currentProfile = profile;
+    document.getElementById('member-infrastructure-preview').hidden =
+      profile.email !== userEmail || profile.type === 'ai';
     document.getElementById('name-input').value = profile.name || '';
     document.getElementById('email-readonly').textContent = profile.email || '';
     bio.setValue(profile.bio);

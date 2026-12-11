@@ -6,7 +6,7 @@
   <title>Add a Project — The Protocol Institute</title>
   <meta name="description" content="Add a project to the Protocol Institute directory.">
   <link rel="icon" href="/assets/logo-static.png" type="image/png">
-  <link rel="stylesheet" href="/css/style.css?v=58">
+  <link rel="stylesheet" href="/css/style.css?v=73">
 </head>
 <body>
 
@@ -138,6 +138,36 @@
           <div class="form-group">
             <p class="form-hint">Team members and responses to open Challenges can be added from the project's own page.</p>
           </div>
+
+          <section class="beta-preview" aria-labelledby="project-bdfx-title" data-guard-skip>
+            <h2 id="project-bdfx-title">BDFX funding enrollment</h2>
+            <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
+            <p>Ask PI to review this project for financial management in BDFX. Enrollment is reviewed separately from publishing your project.</p>
+            <fieldset disabled aria-label="BDFX enrollment request preview">
+              <label class="form-checkbox">
+                <input type="checkbox">
+                <span>Request BDFX enrollment for this project</span>
+              </label>
+              <div class="form-group">
+                <label class="form-label" for="bdfx-purpose">Funding purpose</label>
+                <textarea class="form-textarea" id="bdfx-purpose" rows="3" placeholder="What would these funds support?"></textarea>
+              </div>
+              <div class="beta-preview-grid">
+                <div class="form-group">
+                  <label class="form-label" for="bdfx-budget">Planned budget (optional)</label>
+                  <input class="form-input" id="bdfx-budget" inputmode="decimal" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bdfx-currency">Currency</label>
+                  <input class="form-input" id="bdfx-currency" maxlength="3" placeholder="e.g. USD">
+                </div>
+              </div>
+              <div class="beta-preview-actions">
+                <button type="button" class="form-btn form-btn--secondary" disabled>Submit enrollment request</button>
+                <button type="button" class="form-btn form-btn--secondary" disabled>Withdraw request</button>
+              </div>
+            </fieldset>
+          </section>
 
           <div class="form-save-bar">
             <button type="submit" class="form-btn" id="submit-btn">Save project</button>
