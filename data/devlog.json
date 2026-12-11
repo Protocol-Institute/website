@@ -7,6 +7,7 @@
     "cloudflare-migration": "Moving from GitHub Pages to Cloudflare Pages; wrangler config, Workers, CF resources",
     "member-directory": "Phase 2 member directory — D1, KV, PIN auth, R2 profile photos",
     "content": "Copy, team bios, initiative descriptions, and editorial content",
+    "api-auth": "Developer API, OAuth and sign-in, passkeys, and app integrations",
     "operations": "Session rituals, expense tracking, devlog system, org admin infrastructure"
   },
   "sessions": [
@@ -2634,6 +2635,43 @@
         {
           "title": "Host API PR #24 deferred",
           "html": "Also from the Blygger project: server-to-server <code>/api/host/*</code> endpoints behind a <code>HOST_API_SECRET</code> bearer, plus migration 067 <code>member_roles</code>. It touches production D1 and needs a new secret, so it gets its own reviewed session."
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "sort_key": 70.0,
+      "label": "Session 70",
+      "title": "Developer API and authentication become the main track",
+      "date": "2026-11-29",
+      "time_pt": "",
+      "tracks": [
+        "api-auth",
+        "operations"
+      ],
+      "costs_usd": {},
+      "vector_counts": {},
+      "deployed": false,
+      "items": [
+        {
+          "title": "Shared agent guidance",
+          "html": "Project guidance moved to <code>AGENTS.md</code>. Claude Code imports it from <code>CLAUDE.md</code>. Either Claude Code or Codex can advance the track. The plan and status are the shared handoff."
+        },
+        {
+          "title": "Three production merges",
+          "html": "PR #26 (<code>13347ae</code>) added three reviewed research-group archive entries. PR #24 (<code>bec09dd</code>) deployed the Host API and its integration guide. Its session parser rejects malformed cookies, and consuming apps revalidate the session rather than using person lookup as a logout check. Production D1 was backed up and migration 067 applied. The shared secret remains unset and unauthenticated calls returned 401."
+        },
+        {
+          "title": "BDFX enrollment groundwork",
+          "html": "PR #27 (<code>625be5f</code>) deployed the code for project opt-in and role discovery. Migration 068 remains unapplied. Before enabling the enrollment feed, require BDFX-specific access and preserve historical fund references when enrollment is withdrawn. PI owns project opt-in and classifications. BDFX owns claims, balances, and fund-level eligibility."
+        },
+        {
+          "title": "Developer contract and signing",
+          "html": "The <a href=\"docs/developer-api-plan.md\">developer API plan</a> makes BDFX the first client. It follows Blygger Studio's pattern of generating OpenAPI and an SDK from route definitions and policy. The proposed staging cutover replaces direct PI database access with a scoped read API and OpenID Connect. PI-hosted WebAuthn action signing is a separate, proposed application protocol that gives BDFX verifiable evidence bound to the exact action and works for registered apps on other domains."
+        },
+        {
+          "title": "Disabled UX mockups",
+          "html": "The local project editor previews funding enrollment. The member editor previews BDFX classifications, passkeys, OAuth grants, and manual tokens. Admin previews show review queues, direct role assignments, and OAuth client registration. Contributors choose one or more projects with active BDFX enrollment, General contributions through the BDFX General Fund, or both. Chromium checks with fixture accounts passed at desktop and mobile widths. This commit has no deployed mockups or new write endpoints."
         }
       ]
     }

@@ -1267,3 +1267,21 @@ A build log for protocol-institute.org — how the static site was built, what i
 - Also from the Blygger project: server-to-server `/api/host/*` endpoints behind a `HOST_API_SECRET` bearer, plus migration 067 `member_roles`. It touches production D1 and needs a new secret, so it gets its own reviewed session.
 
 ---
+
+## Session 70: Developer API and authentication become the main track
+
+*2026-11-29*
+
+**Tracks:** api-auth, operations
+
+- Project guidance moved to `AGENTS.md`. Claude Code imports it from `CLAUDE.md`. Either Claude Code or Codex can advance the track. The plan and status are the shared handoff.
+
+- PR #26 (`13347ae`) added three reviewed research-group archive entries. PR #24 (`bec09dd`) deployed the Host API and its integration guide. Its session parser rejects malformed cookies, and consuming apps revalidate the session rather than using person lookup as a logout check. Production D1 was backed up and migration 067 applied. The shared secret remains unset and unauthenticated calls returned 401.
+
+- PR #27 (`625be5f`) deployed the code for project opt-in and role discovery. Migration 068 remains unapplied. Before enabling the enrollment feed, require BDFX-specific access and preserve historical fund references when enrollment is withdrawn. PI owns project opt-in and classifications. BDFX owns claims, balances, and fund-level eligibility.
+
+- The [developer API plan](docs/developer-api-plan.md) makes BDFX the first client. It follows Blygger Studio's pattern of generating OpenAPI and an SDK from route definitions and policy. The proposed staging cutover replaces direct PI database access with a scoped read API and OpenID Connect. PI-hosted WebAuthn action signing is a separate, proposed application protocol that gives BDFX verifiable evidence bound to the exact action and works for registered apps on other domains.
+
+- The local project editor previews funding enrollment. The member editor previews BDFX classifications, passkeys, OAuth grants, and manual tokens. Admin previews show review queues, direct role assignments, and OAuth client registration. Contributors choose one or more projects with active BDFX enrollment, General contributions through the BDFX General Fund, or both. Chromium checks with fixture accounts passed at desktop and mobile widths. This commit has no deployed mockups or new write endpoints.
+
+---

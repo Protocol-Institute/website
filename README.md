@@ -21,7 +21,7 @@ Plain HTML, CSS, and JavaScript. No build step, no framework, no dependencies. E
 
 Pull requests are welcome. For significant changes, open an issue first.
 
-If you are using an LLM to assist with edits, see `CLAUDE.md` for codebase conventions, design patterns, and guidance on adding pages or initiatives.
+If you are using an LLM to assist with edits, see `AGENTS.md` for codebase conventions, design patterns, and guidance on adding pages or initiatives.
 
 A few things to keep in mind:
 - Match the tone and visual style of existing pages

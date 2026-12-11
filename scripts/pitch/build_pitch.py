@@ -276,7 +276,7 @@ def main() -> int:
     else:
         rows = d1(f"SELECT content_md FROM managed_pages WHERE page_key='{SOURCE_KEY}' AND is_published=1")
         if not rows:
-            sys.exit(f"no managed page {SOURCE_KEY}: seed it first (see CLAUDE.md, Institute overview)")
+            sys.exit(f"no managed page {SOURCE_KEY}: seed it first (see AGENTS.md, the pitch/ entry)")
         source = rows[0]["content_md"]
 
     fragment = assemble(source)

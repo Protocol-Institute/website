@@ -12,7 +12,7 @@ export async function onRequestGet({ env, params }) {
   object.writeHttpMetadata(headers);
   headers.set('etag', object.httpEtag);
   // NOT `immutable`. Assets here are keyed by bare filename and are overwritten
-  // in place — that is the documented way to add or refresh one (see CLAUDE.md).
+  // in place — that is the documented way to add or refresh one (see AGENTS.md).
   // `max-age=31536000, immutable` told every cache the opposite, so a replaced
   // object kept serving the old bytes for a year: re-uploading the symposium
   // programme PDF in Session 51 left the edge serving the previous build with
