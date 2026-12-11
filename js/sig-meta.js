@@ -15,6 +15,7 @@ window.PI_SIGS = {
   protfisig: { full: 'Protocol Fiction', channelId: '1106572787042238504', channelName: 'protocol-fiction' },
   drg:       { full: 'Distributed Robotics Group', channelId: '1508175637020676259', channelName: 'distributed-robotics' },
   sigpsy:    { full: 'Special Interest Group in Psychohistory', channelId: '1508205168661893180', channelName: 'psychohistory' },
+  prg:       { full: 'Personhood Research Group', channelId: '1542928136038121543', channelName: 'personhood-research-group' },
   'stigmergy-workshop': {
     full: 'Stigmergy Workshop Coordination Call',
     channelId: '1327337414175490160', // no dedicated channel — happens in #formal-protocol-theory (SIGFPT)

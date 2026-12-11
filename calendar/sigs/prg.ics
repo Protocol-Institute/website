@@ -1,0 +1,33 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Protocol Institute//SIG Meetings//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:prg-20261213T160000Z@protocol-institute.org
+DTSTAMP:20261211T000000Z
+DTSTART:20261213T160000Z
+DURATION:PT60M
+SUMMARY:Personhood Research Group (PRG)
+DESCRIPTION:Protocol Institute. See https://protocol-institute.org/research-groups/prg/ for details.
+URL:https://protocol-institute.org/research-groups/prg/
+END:VEVENT
+BEGIN:VEVENT
+UID:prg-20270107T180000Z@protocol-institute.org
+DTSTAMP:20261211T000000Z
+DTSTART:20270107T180000Z
+DURATION:PT60M
+SUMMARY:Personhood Research Group (PRG)
+DESCRIPTION:Protocol Institute. See https://protocol-institute.org/research-groups/prg/ for details.
+URL:https://protocol-institute.org/research-groups/prg/
+END:VEVENT
+BEGIN:VEVENT
+UID:prg-20270117T160000Z@protocol-institute.org
+DTSTAMP:20261211T000000Z
+DTSTART:20270117T160000Z
+DURATION:PT60M
+SUMMARY:Personhood Research Group (PRG)
+DESCRIPTION:Protocol Institute. See https://protocol-institute.org/research-groups/prg/ for details.
+URL:https://protocol-institute.org/research-groups/prg/
+END:VEVENT
+END:VCALENDAR

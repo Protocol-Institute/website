@@ -44,6 +44,7 @@ SLUG_MAP = [
     ("Protocols for Business", "sigpfb"),
     ("Distributed Robotics", "drg"),
     ("Memory Research", "mrg"),
+    ("Personhood", "prg"),
     ("Stigmergy workshop", "stigmergy-workshop"),
 ]
 
@@ -52,11 +53,11 @@ BYDAY_MAP = {
     "FR": "Friday", "SA": "Saturday", "SU": "Sunday",
 }
 
-# The 6 standing SIGs only — used solely for the "missing from calendar"
+# The standing SIGs only — used solely for the "missing from calendar"
 # warning at the end of main(). stigmergy-workshop is deliberately excluded:
 # it's a 5-week series (ends 2026-09-18), not a standing SIG, so it SHOULD
 # disappear from the calendar/warning once its RRULE's UNTIL passes.
-ALL_SLUGS = ["sigfpt", "mrg", "sigpfb", "protfisig", "drg", "sigpsy"]
+ALL_SLUGS = ["sigfpt", "mrg", "sigpfb", "protfisig", "drg", "sigpsy", "prg"]
 
 SIG_DISPLAY = {
     "sigfpt":    ("SIGFPT — Formal Protocol Theory",        "https://protocol-institute.org/research-groups/sigfpt/"),
@@ -65,6 +66,7 @@ SIG_DISPLAY = {
     "protfisig": ("ProtFiSIG — Protocol Fiction",           "https://protocol-institute.org/research-groups/protfisig/"),
     "drg":       ("DRG — Distributed Robotics Group",       "https://protocol-institute.org/research-groups/drg/"),
     "sigpsy":    ("SIGPSY — Psychohistory",                 "https://protocol-institute.org/research-groups/sigpsy/"),
+    "prg":       ("Personhood Research Group (PRG)",        "https://protocol-institute.org/research-groups/prg/"),
     "stigmergy-workshop": (
         "Stigmergy Workshop — Code Coordination Call",
         "https://protocol-institute.org/events/protocol-symposium-2026/program/workshops/workshop-protocol-hackathon-securing-stigmergic",
@@ -237,6 +239,7 @@ def main():
     print(f"Parsed {len(events)} VEVENTs")
 
     sigs = {}
+    one_offs = {}    # slug -> [(UTC start, duration)] for events with no RRULE
     ics_extra = {}   # slug -> (first regular start, cancelled times, moved-to times)
     for ev in events:
         summary = ev.get('SUMMARY', '')
@@ -257,7 +260,13 @@ def main():
             except (ValueError, TypeError):
                 pass
 
-        if not rrule or not dtstart_raw:
+        if not rrule:
+            slug = slug_for(summary)
+            if (slug and 'RECURRENCE_ID' not in ev and ev.get('STATUS') != 'CANCELLED'
+                    and re.fullmatch(r'\d{8}T\d{6}', dtstart_raw)):
+                one_offs.setdefault(slug, []).append((to_utc_iso(dtstart_raw, dtstart_tzid), duration_minutes))
+            continue
+        if not dtstart_raw:
             continue
 
         slug = slug_for(summary)
@@ -301,6 +310,23 @@ def main():
         print(f"  {slug}: {day} every {interval}w — {len(occurrences)} occurrences from {occurrences[0]}"
               + (f" (ends {until.date()})" if until else ""))
 
+    # A group with no live series but individually scheduled meetings (PRG alternates two
+    # slots, so it can't be one RRULE): list those. day and interval_weeks are null.
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for slug, dates in one_offs.items():
+        upcoming = sorted(d for d in dates if d[0] >= today)
+        if slug in sigs or not upcoming:
+            continue
+        sigs[slug] = {
+            "day": None,
+            "interval_weeks": None,
+            "occurrences": [start for start, _ in upcoming],
+            "until": None,
+            "duration_minutes": upcoming[0][1],
+            "_calendar_summary": SIG_DISPLAY[slug][0],
+        }
+        print(f"  {slug}: {len(upcoming)} individually scheduled, from {upcoming[0][0]}")
+
     # Fill in manual entries for SIGs not on the calendar
     for slug, manual in MANUAL_SIGS.items():
         if slug not in sigs:
@@ -334,6 +360,20 @@ def main():
     write_ics_files(sigs, output["synced"], ics_extra)
 
 
+def write_one_off_ics(out_path, slug, name, url, sig, dtstamp):
+    """One VEVENT per individually scheduled meeting."""
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Protocol Institute//SIG Meetings//EN",
+             "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]
+    for start in sig["occurrences"]:
+        stamp = start.replace("-", "").replace(":", "")
+        lines += ["BEGIN:VEVENT", f"UID:{slug}-{stamp}@protocol-institute.org", f"DTSTAMP:{dtstamp}",
+                  f"DTSTART:{stamp}", f"DURATION:PT{sig['duration_minutes']}M", f"SUMMARY:{name}",
+                  f"DESCRIPTION:Protocol Institute. See {url} for details.", f"URL:{url}", "END:VEVENT"]
+    lines += ["END:VCALENDAR", ""]
+    out_path.write_text("\r\n".join(lines))
+    print(f"  Wrote {out_path}")
+
+
 def write_ics_files(sigs, synced_date, ics_extra):
     """Write one .ics file per SIG with a RRULE so calendar apps import the full series."""
     out_dir = Path("calendar/sigs")
@@ -348,6 +388,9 @@ def write_ics_files(sigs, synced_date, ics_extra):
         compact = lambda iso: iso.replace("-", "").replace(":", "")  # → 20260626T170000Z
         regular_start, cancelled, moved = ics_extra.get(slug, (None, [], []))
         dtstart = compact(regular_start or sig["occurrences"][0])
+        if not sig["interval_weeks"]:
+            write_one_off_ics(out_dir / f"{slug}.ics", slug, name, url, sig, dtstamp)
+            continue
         byday = DAY_TO_BYDAY.get(sig["day"], "MO")
         interval = sig["interval_weeks"]
         freq_word = "weekly" if interval == 1 else f"every {interval} weeks"

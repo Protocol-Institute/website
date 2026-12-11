@@ -222,8 +222,10 @@ var FOOTER_HTML =
 
     var chan = window.PI_SIGS && window.PI_SIGS[slug];
 
-    var freq = sig.interval_weeks === 1 ? 'weekly' : 'biweekly';
-    var days = sig.day + 's';
+    // interval_weeks is null when a group's meetings are scheduled one by one (PRG).
+    var pattern = sig.interval_weeks
+      ? 'Meets ' + (sig.interval_weeks === 1 ? 'weekly' : 'biweekly') + ' on ' + sig.day + 's at '
+      : 'Dates vary. Next meeting at ';
 
     // UTC time from the actual occurrence (correct across DST boundaries)
     var utcH = String(next.getUTCHours()).padStart(2, '0');
@@ -244,9 +246,9 @@ var FOOTER_HTML =
       '<a href="https://discord.com/channels/' + window.PI_DISCORD_GUILD_ID + '/' + chan.channelId + '" target="_blank" rel="noopener">#' + chan.channelName + '</a> (Discord voice channel)' :
       'Discord voice channel';
 
-    return 'Meets ' + freq + ' on ' + days + ' at ' + utcTime +
+    return pattern + utcTime +
            ' UTC (' + localTime + dayNote + ' your local time) on ' + discordLink + '.' +
-           ' Next meeting on ' + nextStr + ', <a href="/events#sig-' + slug + '">view calendar entry</a>.';
+           (sig.interval_weeks ? ' Next meeting on ' : ' It is on ') + nextStr + ', <a href="/events#sig-' + slug + '">view calendar entry</a>.';
   }
 
   var meetings = null;

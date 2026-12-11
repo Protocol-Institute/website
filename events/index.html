@@ -74,8 +74,8 @@
 
 </div>
 
-<script src="/js/sig-meta.js"></script>
-<script src="/js/main.js"></script>
+<script src="/js/sig-meta.js?v=73"></script>
+<script src="/js/main.js?v=73"></script>
 <script src="/js/markdown.js?v=58"></script>
 <script src="/js/page-blocks.js?v=58"></script>
 <script>
@@ -161,7 +161,8 @@
           if (d >= now) { next = d; break; }
         }
         if (!next) return;
-        var freq = sig.interval_weeks === 1 ? 'weekly' : 'biweekly';
+        // interval_weeks is null when a group's meetings are scheduled one by one (PRG).
+        var freq = !sig.interval_weeks ? '' : (sig.interval_weeks === 1 ? 'weekly' : 'biweekly');
         // detailHref/typeLabel are overrides for calendar entries that aren't one of the
         // 6 standing SIGs (e.g. a time-boxed workshop coordination call) and so don't have
         // a real /research-groups/<slug>/ page — see the note in js/sig-meta.js.
@@ -175,7 +176,7 @@
           href: meta.detailHref || ('/research-groups/' + slug + '/'),
           typeLabel: meta.typeLabel || 'Research Group',
           badgeClass: ' cal-badge-sig',
-          description: 'Meets ' + freq + ' — #' + meta.channelName + ' on Discord.',
+          description: (freq ? 'Meets ' + freq : 'Dates vary') + ' — #' + meta.channelName + ' on Discord.',
           calLink: window.PI_sigGcalLink(slug, next, sig.duration_minutes),
           extraLinks: [{ href: '/calendar/sigs/' + slug + '.ics', label: 'Download event series (.ics)' }]
         });
