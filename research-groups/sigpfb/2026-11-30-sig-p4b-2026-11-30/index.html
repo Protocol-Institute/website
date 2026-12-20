@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIG-P4B 2026-11-30 — Protocols for Business</title>
+  <link rel="icon" href="/assets/logo-static.png" type="image/png">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .meeting-list { list-style: none; }
+    .meeting-item { padding: 2.5rem 0; border-bottom: 1px solid #E0DDD8; }
+    .meeting-item:first-child { border-top: 1px solid #E0DDD8; }
+    .meeting-date { font-size: 0.8rem; letter-spacing: 0.04em; color: #8A8A8A; margin-bottom: 0.4rem; }
+    .meeting-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.35rem; font-weight: 600; color: #1A1A1A; margin-bottom: 0.5rem; line-height: 1.3; }
+    .meeting-title a { color: inherit; text-decoration: none; }
+    .meeting-title a:hover { text-decoration: underline; }
+    .meeting-topics { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.6rem 0 0.9rem; }
+    .meeting-topic { font-size: 0.7rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #2A6B6B; border: 1px solid #2A6B6B; padding: 0.15em 0.6em; white-space: nowrap; }
+    .meeting-summary { color: #3A3A3A; margin: 0.8rem 0; line-height: 1.7; }
+    .meeting-abstract { color: #3A3A3A; margin: 0.5rem 0 0; line-height: 1.65; font-size: 0.9rem; }
+    .meeting-insights { margin: 0.8rem 0; padding-left: 1.2rem; }
+    .meeting-insights li { color: #3A3A3A; margin-bottom: 0.4rem; font-size: 0.9rem; line-height: 1.6; }
+    .meeting-links { margin: 0.8rem 0; }
+    .meeting-links-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8A8A8A; margin-bottom: 0.4rem; }
+    .meeting-links-list { list-style: none; padding: 0; }
+    .meeting-links-list li { font-size: 0.85rem; margin-bottom: 0.2rem; }
+    .meeting-links-list a { color: #2A6B6B; word-break: break-all; }
+    .meeting-links-list a:hover { text-decoration: underline; }
+    .meeting-participants { font-size: 0.8rem; color: #8A8A8A; margin: 0.5rem 0; }
+    .meeting-discord { display: inline-block; margin-top: 0.6rem; font-size: 0.85rem; color: #2A6B6B; }
+    .meeting-discord:hover { text-decoration: underline; }
+    .section-label { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #8A8A8A; margin: 2.5rem 0 0; border-top: 1px solid #E0DDD8; padding-top: 2rem; }
+    .back-link { font-size: 0.85rem; color: #2A6B6B; }
+    .back-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+<div class="interior-wrapper">
+
+  <header id="site-header"></header>
+
+  <main class="interior-main">
+    <div class="container">
+
+      <div class="about-body">
+        <p style="margin-bottom:1.5rem"><a href="/research-groups/sigpfb" class="back-link">&#8592; Protocols for Business</a></p>
+      </div>
+
+      <div class="page-header">
+        <p class="meeting-date" style="margin-top:0.25rem;font-size:0.9rem">November 30, 2026</p>
+        <h1>SIG-P4B 2026-11-30</h1>
+      </div>
+
+      <div class="meeting-detail">
+        <p class="meeting-participants">Participants: Matthew McDowell-Sweet (UTC), rafa (UTC+1), Will Binns, ComplexSy, Josh c, seref, alex.eth</p>
+        <p class="meeting-summary">This session of the Protocol Institute study/research track featured a guest talk by Will Binns, founder of Maru Aerospace, on designing protocols for long-running systems — those meant to operate for hundreds or thousands of years, especially in hard-to-reach environments like deep ocean and space. Will walked through a slide deck covering Maru&#x27;s motivation, its layered architecture, its approach to hardware decay, and its go-to-market strategy, then took questions. Discussion centered on treating decay as a design assumption rather than a failure, distributing a system&#x27;s &quot;core&quot; rather than protecting a single one, and the challenges of transitioning from protocol thinking to product/revenue thinking.</p>
+        <ul class="meeting-insights">
+<li><strong>Matthew:</strong> The group is focused on how the influx of agents affects organizations and businesses; when you push agent scale/parallelism to extremes, conventional operating models for businesses start to break.</li>
+<li><strong>Will:</strong> Maru&#x27;s vision is to build systems that can still run hundreds or thousands of years after their creators are gone. He draws on his background maintaining bitcoin.org, early Base/Coinbase work, and editing <em>Mastering Bitcoin</em> and <em>Mastering Ethereum</em> by Andreas Antonopoulos.</li>
+<li><strong>Will:</strong> Crypto networks (Bitcoin, Ethereum) prove distributed systems can handle trillions in volume and keep running even without their original creator (e.g., Satoshi) — a reference example for long-lived, self-sustaining protocols applicable to other industries. <strong>Decay as a Design Principle</strong></li>
+<li><strong>Will:</strong> Traditional systems assume someone will always be able to patch/maintain them. Maru instead assumes hardware only degrades from the moment of creation, and tries to use that decay as an advantage to extend useful life rather than hitting an abrupt termination.</li>
+<li>Biological analogy: the body is constantly in partial decay yet continues functioning; Will wants to codify similar resilience into software/hardware. <strong>Technical Approach — Triple Modular Redundancy (TMR) and Shrinking Quorum</strong></li>
+<li><strong>Will:</strong> Standard TMR uses three voters agreeing on system state; as voters degrade down to one, the system halts (safe mode or failure). Maru continues operating even with a single copy — reportedly ~⅓ more useful than default TMR, and the current go-to-market focus (layer one).</li>
+        </ul>
+        <div class="meeting-audio-summary">
+          <p class="section-label">Session Recording Summary · 57m 17s · <a href="https://pub-fb4a559f683a4e3b876823eb2bfe12a3.r2.dev/recordings/SIG-P4B/2026-11-30/1082444651946049567_1382801113224581240_1796053062498/summary.md" rel="noopener noreferrer" target="_blank">Full notes ↗</a></p>
+          <p class="meeting-abstract"><strong>Reading:</strong> Not clearly identified in the discussion. This session was not a conventional reading discussion but a guest presentation by Will Binns on his project <strong>Maru (Maru Aerospace)</strong>, referencing his own white paper (May of this year) and a forthcoming essay for the Long Now Foundation&#x27;s &quot;book of time.&quot;</p><p class="meeting-summary">This session of the Protocol Institute study/research track featured a guest talk by Will Binns, founder of Maru Aerospace, on designing protocols for long-running systems — those meant to operate for hundreds or thousands of years, especially in hard-to-reach environments like deep ocean and space. Will walked through a slide deck covering Maru&#x27;s motivation, its layered architecture, its approach to hardware decay, and its go-to-market strategy, then took questions. Discussion centered on treating decay as a design assumption rather than a failure, distributing a system&#x27;s &quot;core&quot; rather than protecting a single one, and the challenges of transitioning from protocol thinking to product/revenue thinking.</p><ul class="meeting-insights">
+<li><strong>Matthew:</strong> The group is focused on how the influx of agents affects organizations and businesses; when you push agent scale/parallelism to extremes, conventional operating models for businesses start to break.</li>
+<li><strong>Will:</strong> Maru&#x27;s vision is to build systems that can still run hundreds or thousands of years after their creators are gone. He draws on his background maintaining bitcoin.org, early Base/Coinbase work, and editing <em>Mastering Bitcoin</em> and <em>Mastering Ethereum</em> by Andreas Antonopoulos.</li>
+<li><strong>Will:</strong> Crypto networks (Bitcoin, Ethereum) prove distributed systems can handle trillions in volume and keep running even without their original creator (e.g., Satoshi) — a reference example for long-lived, self-sustaining protocols applicable to other industries. <strong>Decay as a Design Principle</strong></li>
+<li><strong>Will:</strong> Traditional systems assume someone will always be able to patch/maintain them. Maru instead assumes hardware only degrades from the moment of creation, and tries to use that decay as an advantage to extend useful life rather than hitting an abrupt termination.</li>
+<li>Biological analogy: the body is constantly in partial decay yet continues functioning; Will wants to codify similar resilience into software/hardware. <strong>Technical Approach — Triple Modular Redundancy (TMR) and Shrinking Quorum</strong></li>
+<li><strong>Will:</strong> Standard TMR uses three voters agreeing on system state; as voters degrade down to one, the system halts (safe mode or failure). Maru continues operating even with a single copy — reportedly ~⅓ more useful than default TMR, and the current go-to-market focus (layer one).</li>
+</ul><p class="meeting-abstract"><strong>Questions &amp; Disagreements:</strong></p><ul class="meeting-insights">
+<li><strong>rafa:</strong> Asked about &quot;graceful liveness&quot; — bridging an error state while keeping a complex system alive, beyond just hardware. Will answered somewhat abstractly, framing users/app instances as nodes contributing to overall system health, but acknowledged it was hard to describe concretely.</li>
+<li><strong>ComplexSy:</strong> Asked about sensor data <strong>fusion models</strong> to unify information before it reaches the kernel — addressed via Maru&#x27;s hashing/cross-voter comparison approach.</li>
+<li><strong>ComplexSy:</strong> Asked about running <strong>reinforcement learning environments</strong> inside the protocol to simulate iterations from gathered data. Will found it interesting but deprioritized it (revenue comes first), and noted a peer hit safeguard/blocking issues running RL on Claude Code at home; he&#x27;d revisit it in a later phase, especially for kernel development.</li>
+<li><strong>Matthew:</strong> Asked how hard it is to &quot;deprogram&quot; people from traditional assumptions (technical debt, depreciation modeling) toward treating decay as normal. <strong>Will:</strong> Terrestrially it&#x27;s hard because we&#x27;re high-touch and can patch instantly; in space, light delay (e.g., ~a light day to Voyager) forces autonomous decision-making. On Earth, he admitted he doesn&#x27;t know yet.</li>
+<li><strong>Matthew:</strong> Raised the tension between justifying short-term resource allocation vs. effects that only play out over generations. Will connected this to systems so complex (he referenced a very long proof, uncertainly as the &quot;Riemann hypothesis,&quot; and model weights) that no human can hold the full context — pushing toward a design framework with an immutable core rather than human-graspable implementation.</li>
+<li><strong>ComplexSy:</strong> Asked the biggest limiting factor besides conversations and compute. <strong>Will:</strong> Ourselves as humans — focus, prioritization, and resisting short-term distraction; growing his team is his biggest challenge.</li>
+<li><strong>rafa:</strong> Asked about the biggest architectural paradigm change/flaw from prior designs. <strong>Will:</strong> Framed it as a natural evolution from TCP/IP → Bitcoin → Ethereum, where protocol design can now be the bedrock from the start; Maru inherits the quorum idea from crypto but uses different voting mechanisms. No sharp disagreements arose; the session was largely exploratory and collaborative.</li>
+</ul><p class="meeting-participants">Participants: Matthew McDowell-Sweet (UTC), rafa (UTC+1), Will Binns, ComplexSy, Josh c, seref, alex.eth</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="site-footer"></footer>
+
+</div>
+
+<script src="/js/main.js"></script>
+</body>
+</html>

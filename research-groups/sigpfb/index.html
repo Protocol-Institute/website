@@ -58,9 +58,24 @@
 
       <div id="sig-resources"></div>
 
-      <h2 class="section-label">Meeting Archive &mdash; 45 sessions</h2>
+      <h2 class="section-label">Meeting Archive &mdash; 46 sessions</h2>
 
       <ul class="meeting-list" role="list">
+<li class="meeting-item">
+  <div class="meeting-date">November 30, 2026</div>
+  <div class="meeting-title"><a href="/research-groups/sigpfb/2026-11-30-sig-p4b-2026-11-30">SIG-P4B 2026-11-30</a></div>
+  <p class="meeting-participants">Participants: Matthew McDowell-Sweet (UTC), rafa (UTC+1), Will Binns, ComplexSy, Josh c, seref, alex.eth</p>
+  <p class="meeting-summary">This session of the Protocol Institute study/research track featured a guest talk by Will Binns, founder of Maru Aerospace, on designing protocols for long-running systems — those meant to operate for hundreds or thousands of years, especially in hard-to-reach environments like deep ocean and space. Will walked through a slide deck covering Maru&#x27;s motivation, its layered architecture, its approach to hardware decay, and its go-to-market strategy, then took questions. Discussion centered on treating decay as a design assumption rather than a failure, distributing a system&#x27;s &quot;core&quot; rather than protecting a single one, and the challenges of transitioning from protocol thinking to product/revenue thinking.</p>
+  <ul class="meeting-insights">
+    <li><strong>Matthew:</strong> The group is focused on how the influx of agents affects organizations and businesses; when you push agent scale/parallelism to extremes, conventional operating models for businesses start to break.</li>
+    <li><strong>Will:</strong> Maru&#x27;s vision is to build systems that can still run hundreds or thousands of years after their creators are gone. He draws on his background maintaining bitcoin.org, early Base/Coinbase work, and editing <em>Mastering Bitcoin</em> and <em>Mastering Ethereum</em> by Andreas Antonopoulos.</li>
+    <li><strong>Will:</strong> Crypto networks (Bitcoin, Ethereum) prove distributed systems can handle trillions in volume and keep running even without their original creator (e.g., Satoshi) — a reference example for long-lived, self-sustaining protocols applicable to other industries. <strong>Decay as a Design Principle</strong></li>
+    <li><strong>Will:</strong> Traditional systems assume someone will always be able to patch/maintain them. Maru instead assumes hardware only degrades from the moment of creation, and tries to use that decay as an advantage to extend useful life rather than hitting an abrupt termination.</li>
+    <li>Biological analogy: the body is constantly in partial decay yet continues functioning; Will wants to codify similar resilience into software/hardware. <strong>Technical Approach — Triple Modular Redundancy (TMR) and Shrinking Quorum</strong></li>
+    <li><strong>Will:</strong> Standard TMR uses three voters agreeing on system state; as voters degrade down to one, the system halts (safe mode or failure). Maru continues operating even with a single copy — reportedly ~⅓ more useful than default TMR, and the current go-to-market focus (layer one).</li>
+  </ul>
+</li>
+
 <li class="meeting-item">
   <div class="meeting-date">November 16, 2026</div>
   <div class="meeting-title"><a href="/research-groups/sigpfb/2026-11-16-agent-seo-and-agents-at-anthropic-integration-strategie">Agent SEO and Agents at Anthropic: Integration Strategies and Market Implications</a></div>
