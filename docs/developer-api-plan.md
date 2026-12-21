@@ -11,7 +11,7 @@ Build a versioned HTTP API at `https://protocol-institute.org/api/v1` and an Ope
 | Public website JSON | `/api/projects`, `/api/projects/{slug}`, `/api/members`, `/api/members/profile?slug=…`, `/api/programs`, and other site endpoints | Inventory fields and visibility rules. Reuse queries and business rules for the developer contract where they match. Keep existing consumers working. |
 | Website session API | Email PIN, membership, management, and page-editing routes. Some reads vary by the visitor's session. | Keep cookie authentication on website routes. Require OAuth credentials explicitly on protected developer routes. |
 | Shared-secret Host API | PR #24 added session, person, and group endpoints at `/api/host/*`. A shared app secret gates access. The session route also takes the visitor's PI cookie. | Inventory consumers, including Blyg, and migrate each before retirement. Record which environments have the secret enabled. |
-| BDFX `HOST_DB` | The PI adapter queries `members`, `auth_pins`, projects, and program affiliation and host tables. Its read-only convention lives in the adapter. | Replace at the adapter boundary and remove the binding after staging parity. |
+| BDFX `HOST_DB` | The non-fixture PI adapter uses the Host API for sessions and people. Project and unit lists still query PI project, affiliation and host tables. Local fixture identity uses member rows. | Replace at the adapter boundary and remove the binding after staging parity. |
 | Cloudflare | Pages Functions executes the site's custom route handlers. D1 stores the records and R2 stores assets. | Keep website Pages deployment. Give the issuer its own service and storage boundary. |
 
 The existing website API is PI application code under [functions/api](../functions/api). Cloudflare provides hosting and bindings. PI's projects and members are PI resources. [Cloudflare Pages Functions](https://developers.cloudflare.com/pages/functions/) · [Pages Functions bindings](https://developers.cloudflare.com/pages/functions/bindings/)
@@ -26,6 +26,21 @@ The existing website API is PI application code under [functions/api](../functio
 Local Studio references at review time: `src/contract/`, `src/permissions.ts`, `scripts/openapi.ts`, `scripts/generate-sdk.ts`, `.github/workflows/check.yml`, `docs/client-access.md`, `docs/oauth-interop.md`, and `docs/auth-security-oracles.md`. The checked-in Studio artifact declares OpenAPI 3.1.0.
 
 ## Developer contract
+
+### Phase 1 field and permission matrix
+
+The first local implementation covers public member, research-project and research-program detail lookups, paginated project and program collections, and machine-readable discovery. Collections return `items` in slug order and a nullable `next_cursor`. Pass that cursor with the same filters for the next page. The default page size is 25 and the maximum is 100. Project filters combine public lead or approved teammate (`member`), approved research-program affiliation (`program`), and numeric edition ID (`edition`). Program filters accept `kind` and `status`. Run `node scripts/api/check-public-member.mjs` with Node 22.13 or later. The remaining rows describe candidate policies for review. The BDFX inventory follows its `src/host/pi.js`, `src/host/pi-auth.js`, and `src/api/actions.js`.
+
+| Consumer operation | Minimum data | Access and open decision |
+| --- | --- | --- |
+| Any app reads a published profile | Slug, display name, bio, website, GitHub username | Anonymous. Require a public profile. Hidden and unknown slugs both return 404. This initial projection omits photo pending a public asset URL policy. |
+| Any app lists projects or programs | Public identifiers, titles, approved public relationships | Anonymous research catalog. Public relationship fields expose only members with public profiles. Return null for an unavailable lead and omit hidden teammates and hosts. Apply this rule before filtering, counting or paginating lists. Private authority verification requires an authorized scoped lookup. |
+| BDFX identifies its viewer (`session`) | Stable subject and current membership | OIDC sign-in and delegated self read. Define session expiry and revocation across both apps. |
+| BDFX resolves `person(id)` | Subject reference, slug and display name | Self or a permitted relationship. Decide how to resolve historical slugs and which hidden members an app may see. |
+| BDFX checks `isAdmin(id)` | Permission for a specific action | Current uses include proxy actions and standing in for a partner vote. Define each delegated capability before granting access. |
+| BDFX lists `projects()` and `units()` | Project or active group ref, title, lead or host refs, approved group affiliations | Use public reads for public fields. Specify protected access for any non-public owner references or Operations projects. |
+| BDFX backend reads enrollments without a viewer | Stable project ref, enrollment status and fund ref | Proposed BDFX-specific app grant. The contributor picker uses active projects and a separate General Fund choice. Define historical fund resolution after withdrawal. |
+| BDFX fixture picker calls `testPeople(prefix)` | Fixture identities | Local and demo workflow. No v1 directory permission proposed. |
 
 ### First release
 
