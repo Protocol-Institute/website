@@ -1318,12 +1318,14 @@ A build log for protocol-institute.org — how the static site was built, what i
 
 *2026-12-21*
 
-**Tracks:** operations, content
+**Tracks:** api-auth, content, operations
 
 - The weekly c3po branch had sat open since 2026-12-06 and had been force-pushed up to 2026-12-20. It added 9 meetings across DRG, PRG, MRG, ProtFiSIG, SIGFPT, SIGPfB and SIGPSY. Each group's `section-label` count went up by the number of `meeting-item`s added. Every new link resolved under `/research-groups/`, nothing was under `sigs/`, and the group index pages were patched rather than rewritten. The newest meeting (2026-12-13) was outside the 7-day window. No commit on `main` had touched `research-groups/` since the PR's base, so nothing on this side could be clobbered. Merged as `06c9215` and checked on the live site. The weekly push/PR pipeline is healthy; promptly merging remains the operational job.
 
 - Venkat is gathering a proceedings volume and asked whether his first email to symposium participants missed anyone. The source of truth is `symposium_proposals WHERE is_shortlisted=1` (58 rows), comparing `speaker_email`, `organizer_email` and `co_organizer_email` against the recipient list. Missing: Robert Peake (talk 99, a late addition), Anika Meier (co-organizer, workshop 75) and Timber Stinson-Schroff. `co_speakers` is free text with no emails, so eight co-speakers can only be reached through their main speaker. The three no-shows hidden in Session 66 are rows with `is_shortlisted=0`, and they were on the email. Nothing was sent from the website project.
 
 - The PR merge sits on `origin/main`. Local `main` carries the Session 71, 72 and 73 commits plus the held-back BDFX beta-preview commit, and the other session's uncommitted `/api/v1` work sits in the tree. The next push must first bring `origin/main` in, and must leave out the beta commit unless Venkat authorises publishing the mockups.
+
+- Uncommitted work from 2026-12-01: anonymous read-only routes `/api/v1/projects`, `/programs`, their `{slug}` details, `/members/{slug}` and `/api/v1/openapi.json`. One definition object (`functions/_shared/developer-contract.js`) drives both the discovery document and the member column allowlist, so the two cannot drift. Each record is built as one `json_object` in SQL, so a resource and its visible relationships come from one snapshot. Relationship fields include only members with `is_public = 1`, and this filter runs *before* filtering and pagination, so a hidden member never shows up through a count or a page boundary. Project and program reads are limited to the research realm by `projects.realm` and the program's primary area. Cursors are base64url `[filter signature, last slug]`, and a cursor reused under different filters is rejected with a 400. Verified: the in-memory check script passes; the real queries run read-only against production (60 projects, 29 programs, every program has a primary area); and `wrangler pages dev` routes `openapi.json.js` to `/api/v1/openapi.json`. Open: no CORS headers yet, so browser clients on other origins can't call it; no photo URLs; no slug aliases. Not pushed: a push publishes the routes.
 
 ---
