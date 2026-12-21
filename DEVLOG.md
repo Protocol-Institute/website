@@ -1313,3 +1313,17 @@ A build log for protocol-institute.org — how the static site was built, what i
 - Homebrew's `python3` jumped from 3.14 to 3.15 and left its packages behind, breaking `make_brochure.py` and local runs of `scripts/pitch/build_pitch.py`. Both now run from `~/.local/venvs/pi-website`, built on Python 3.14 and kept outside Dropbox. The other scripts use only the standard library and stay on Homebrew's Python. The live prospectus was never affected, because its GitHub Action installs its own packages. The requirements file is in `scripts/` so that Cloudflare Pages does not install it on every deploy.
 
 ---
+
+## Session 73: c3po PR #28 merged; proceedings mailing-list check
+
+*2026-12-21*
+
+**Tracks:** operations, content
+
+- The weekly c3po branch had sat open since 2026-12-06 and had been force-pushed up to 2026-12-20. It added 9 meetings across DRG, PRG, MRG, ProtFiSIG, SIGFPT, SIGPfB and SIGPSY. Each group's `section-label` count went up by the number of `meeting-item`s added. Every new link resolved under `/research-groups/`, nothing was under `sigs/`, and the group index pages were patched rather than rewritten. The newest meeting (2026-12-13) was outside the 7-day window. No commit on `main` had touched `research-groups/` since the PR's base, so nothing on this side could be clobbered. Merged as `06c9215` and checked on the live site. The weekly push/PR pipeline is healthy; promptly merging remains the operational job.
+
+- Venkat is gathering a proceedings volume and asked whether his first email to symposium participants missed anyone. The source of truth is `symposium_proposals WHERE is_shortlisted=1` (58 rows), comparing `speaker_email`, `organizer_email` and `co_organizer_email` against the recipient list. Missing: Robert Peake (talk 99, a late addition), Anika Meier (co-organizer, workshop 75) and Timber Stinson-Schroff. `co_speakers` is free text with no emails, so eight co-speakers can only be reached through their main speaker. The three no-shows hidden in Session 66 are rows with `is_shortlisted=0`, and they were on the email. Nothing was sent from the website project.
+
+- The PR merge sits on `origin/main`. Local `main` carries the Session 71, 72 and 73 commits plus the held-back BDFX beta-preview commit, and the other session's uncommitted `/api/v1` work sits in the tree. The next push must first bring `origin/main` in, and must leave out the beta commit unless Venkat authorises publishing the mockups.
+
+---

@@ -2733,6 +2733,35 @@
           "html": "Homebrew's <code>python3</code> jumped from 3.14 to 3.15 and left its packages behind, breaking <code>make_brochure.py</code> and local runs of <code>scripts/pitch/build_pitch.py</code>. Both now run from <code>~/.local/venvs/pi-website</code>, built on Python 3.14 and kept outside Dropbox. The other scripts use only the standard library and stay on Homebrew's Python. The live prospectus was never affected, because its GitHub Action installs its own packages. The requirements file is in <code>scripts/</code> so that Cloudflare Pages does not install it on every deploy."
         }
       ]
+    },
+    {
+      "id": 73,
+      "sort_key": 73.0,
+      "label": "Session 73",
+      "title": "c3po PR #28 merged; proceedings mailing-list check",
+      "date": "2026-12-21",
+      "time_pt": "",
+      "tracks": [
+        "operations",
+        "content"
+      ],
+      "costs_usd": {},
+      "vector_counts": {},
+      "deployed": true,
+      "items": [
+        {
+          "title": "c3po PR #28 merged after the full checklist",
+          "html": "The weekly c3po branch had sat open since 2026-12-06 and had been force-pushed up to 2026-12-20. It added 9 meetings across DRG, PRG, MRG, ProtFiSIG, SIGFPT, SIGPfB and SIGPSY. Each group's <code>section-label</code> count went up by the number of <code>meeting-item</code>s added. Every new link resolved under <code>/research-groups/</code>, nothing was under <code>sigs/</code>, and the group index pages were patched rather than rewritten. The newest meeting (2026-12-13) was outside the 7-day window. No commit on <code>main</code> had touched <code>research-groups/</code> since the PR's base, so nothing on this side could be clobbered. Merged as <code>06c9215</code> and checked on the live site. The weekly push/PR pipeline is healthy; promptly merging remains the operational job."
+        },
+        {
+          "title": "Proceedings volume: speaker coverage checked against D1",
+          "html": "Venkat is gathering a proceedings volume and asked whether his first email to symposium participants missed anyone. The source of truth is <code>symposium_proposals WHERE is_shortlisted=1</code> (58 rows), comparing <code>speaker_email</code>, <code>organizer_email</code> and <code>co_organizer_email</code> against the recipient list. Missing: Robert Peake (talk 99, a late addition), Anika Meier (co-organizer, workshop 75) and Timber Stinson-Schroff. <code>co_speakers</code> is free text with no emails, so eight co-speakers can only be reached through their main speaker. The three no-shows hidden in Session 66 are rows with <code>is_shortlisted=0</code>, and they were on the email. Nothing was sent from the website project."
+        },
+        {
+          "title": "Local main has diverged from origin",
+          "html": "The PR merge sits on <code>origin/main</code>. Local <code>main</code> carries the Session 71, 72 and 73 commits plus the held-back BDFX beta-preview commit, and the other session's uncommitted <code>/api/v1</code> work sits in the tree. The next push must first bring <code>origin/main</code> in, and must leave out the beta commit unless Venkat authorises publishing the mockups."
+        }
+      ]
     }
   ]
 }
