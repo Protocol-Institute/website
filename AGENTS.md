@@ -183,7 +183,9 @@ events/protocol-symposium-2026/  /events/protocol-symposium-2026 — symposium *
   (recordings/<slug>/ retired 2026-10-11 — 301s to protocolized.io; see Symposium recordings)
   program/          No index.html — listing merged into the parent page above. Still holds edit-proposal.html (admin) and workshops/ (detail pages)
   program/workshops/  Detail pages for each shortlisted workshop
-db/                 D1 schema and migrations
+db/                 D1 schema and migrations. **Member ids (075):** members.uid (pim_…) is the permanent id apps store; slugs come from
+                    names, renames go through a trigger that moves every slug reference and retires the old slug (member_slug_history).
+                    A new column holding a member slug must be added to that trigger. Code: functions/_shared/member-ids.js
 data/
   devlog.json       Build log source of truth
   symposium-2026-recordings.json  Hand-edited map: proposal id -> YouTube video id (+ optional start/end)

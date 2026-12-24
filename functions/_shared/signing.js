@@ -1,9 +1,11 @@
-// The PI action-signing context, format `pi-sign/1`. BDFX recomputes all of this on its side,
-// so changing anything here is a new format version, never an edit. Spec:
-// docs/authentication.md, "Passkeys and action signing".
+// The PI action-signing context. BDFX recomputes all of this on its side, so changing anything
+// here is a new format version, never an edit. Spec: docs/authentication.md, "Passkeys and action signing".
 //
 //   summary_hash = hex(SHA-256(canonical(summary)))
-//   context      = canonical({ client, digest, instance, nonce, request_id, subject, summary_hash, v: "pi-sign/1" })
+//   context      = canonical({ client, digest, instance, nonce, request_id, subject, summary_hash, v })
+//
+//   pi-sign/1: subject = the member's slug   (frozen; existing proofs stay verifiable)
+//   pi-sign/2: subject = the member's uid    (migration 075; the same fields otherwise)
 //   challenge    = SHA-256(UTF-8 bytes of context)        (32 bytes; base64url in clientDataJSON)
 //
 // canonical(x): JSON with object keys sorted by UTF-16 code unit at every level, no whitespace.
@@ -12,6 +14,7 @@
 import { sha256, sha256hex, b64urlEncode } from './webauthn.js';
 
 export const SIGN_FORMAT = 'pi-sign/1';
+export const SIGN_FORMATS = ['pi-sign/1', 'pi-sign/2'];
 
 export function canonicalJson(value) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
@@ -48,8 +51,16 @@ export async function summaryHash(summary) {
   return sha256hex(canonicalJson(summary));
 }
 
-/** Returns { context (the exact JSON text), challenge (base64url) }. */
+/** pi-sign/1. Returns { context (the exact JSON text), challenge (base64url) }. */
 export async function signingContext({ client, digest, instance, nonce, request_id, subject, summary_hash }) {
   const context = canonicalJson({ client, digest, instance, nonce, request_id, subject, summary_hash, v: SIGN_FORMAT });
+  return { context, challenge: b64urlEncode(await sha256(context)) };
+}
+
+/** Any format in SIGN_FORMATS; `subject` is the slug for pi-sign/1 and the uid for pi-sign/2. */
+export async function signingContextFor(format, { client, digest, instance, nonce, request_id, subject, summary_hash }) {
+  if (format === SIGN_FORMAT) return signingContext({ client, digest, instance, nonce, request_id, subject, summary_hash });
+  if (format !== 'pi-sign/2') throw new Error(`unknown signing format ${format}`);
+  const context = canonicalJson({ client, digest, instance, nonce, request_id, subject, summary_hash, v: format });
   return { context, challenge: b64urlEncode(await sha256(context)) };
 }

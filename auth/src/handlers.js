@@ -21,7 +21,12 @@ import { getSession } from '../../functions/_shared/session.js';
 import {
   verifyRegistration, verifyAssertion, randomB64url, sha256hex, b64urlEncode, WebAuthnError,
 } from '../../functions/_shared/webauthn.js';
-import { canonicalJson, summaryError, summaryHash, signingContext } from '../../functions/_shared/signing.js';
+import { canonicalJson, summaryError, summaryHash, signingContextFor, SIGN_FORMAT, SIGN_FORMATS } from '../../functions/_shared/signing.js';
+import { findMember, UID_PATTERN } from '../../functions/_shared/member-ids.js';
+
+// The signed subject: the slug in pi-sign/1, the permanent uid in pi-sign/2.
+const signedSubject = row => (row.format === 'pi-sign/2' ? row.subject_uid : row.subject);
+const contextFor = row => signingContextFor(row.format || SIGN_FORMAT, { ...row, request_id: row.id, subject: signedSubject(row) });
 import { managePage, signPage, MANAGE_JS, SIGN_JS, AUTH_CSS } from './pages.js';
 
 const REQUEST_TTL_MAX = 600, REQUEST_TTL_MIN = 60, RESULT_TTL = 120, REG_TTL = 300;
@@ -87,7 +92,7 @@ async function signingClient(request, env) {
 async function sessionMember(request, env) {
   const email = await getSession(request, env);
   if (!email) return null;
-  return env.DB.prepare('SELECT slug, name FROM members WHERE email = ?').bind(email).first();
+  return env.DB.prepare('SELECT slug, uid, name FROM members WHERE email = ?').bind(email).first();
 }
 
 /** Member-facing POSTs must come from this origin: sibling subdomains share the cookie (same-site). */
@@ -111,7 +116,7 @@ async function listOwn(member, env) {
   const { results } = await env.DB.prepare(
     'SELECT id, label, created_at, last_used_at, revoked_at FROM member_passkeys WHERE member_slug = ? ORDER BY id'
   ).bind(member.slug).all();
-  return json({ member: { id: member.slug, name: member.name }, passkeys: results.map(passkeyView) });
+  return json({ member: { id: member.slug, uid: member.uid, name: member.name }, passkeys: results.map(passkeyView) });
 }
 
 async function registrationOptions(member, env) {
@@ -127,7 +132,8 @@ async function registrationOptions(member, env) {
     options: {
       challenge,
       rp: { id: env.RP_ID, name: 'Protocol Institute' },
-      user: { id: b64urlEncode(new TextEncoder().encode(member.slug)), name: member.slug, displayName: member.name },
+      // The user handle is the permanent uid (keys made before migration 075 carry the slug; nothing reads it).
+      user: { id: b64urlEncode(new TextEncoder().encode(member.uid || member.slug)), name: member.slug, displayName: member.name },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
       attestation: 'none',
@@ -191,7 +197,11 @@ async function createSigningRequest(client, request, env) {
   const b = await readJson(request);
   if (!b) return bad('JSON body required');
   if (b.client !== undefined && b.client !== client) return bad('client does not match the credential');
+  const format = b.format === undefined ? SIGN_FORMAT : b.format;
+  if (!SIGN_FORMATS.includes(format)) return bad(`format must be one of ${SIGN_FORMATS.join(', ')}`);
   if (typeof b.subject !== 'string' || !b.subject) return bad('subject required');
+  // pi-sign/1 names the member by current slug, pi-sign/2 by permanent uid.
+  if (format === 'pi-sign/2' && !UID_PATTERN.test(b.subject)) return bad('pi-sign/2 subject must be the member uid');
   if (typeof b.instance !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(b.instance)) return bad('instance must be 1-40 of a-z, 0-9, -');
   if (typeof b.digest !== 'string' || !/^[0-9a-f]{64}$/.test(b.digest)) return bad('digest must be 64 lowercase hex characters');
   const sErr = summaryError(b.summary);
@@ -199,19 +209,20 @@ async function createSigningRequest(client, request, env) {
   if (typeof b.return_url !== 'string' || !returnUrlAllowed(client, b.return_url, env)) return bad('return_url is not allowed');
   const ttl = b.expires_in === undefined ? REQUEST_TTL_MAX : b.expires_in;
   if (!Number.isInteger(ttl) || ttl < REQUEST_TTL_MIN) return bad(`expires_in must be an integer of at least ${REQUEST_TTL_MIN}`);
-  const subject = await env.DB.prepare('SELECT slug FROM members WHERE slug = ?').bind(b.subject).first();
+  const subject = await env.DB.prepare(`SELECT slug, uid FROM members WHERE ${format === 'pi-sign/2' ? 'uid' : 'slug'} = ?`)
+    .bind(b.subject).first();
   if (!subject) return bad('unknown subject');
   const t = iso(now());
   const pending = await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM signing_requests WHERE subject = ? AND consumed_at IS NULL AND expires_at > ?'
-  ).bind(b.subject, t).first();
+  ).bind(subject.slug, t).first();
   if (pending.n >= MAX_PENDING_REQUESTS) return json({ error: 'Too many pending signing requests for this member' }, 429);
   const id = randomB64url(16), nonce = randomB64url(32);
   const summary_json = canonicalJson(b.summary);
   await env.DB.prepare(
-    `INSERT INTO signing_requests (id, client, instance, subject, digest, summary_json, summary_hash, nonce, return_url, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(id, client, b.instance, b.subject, b.digest, summary_json, await summaryHash(b.summary), nonce, b.return_url, t,
+    `INSERT INTO signing_requests (id, client, instance, subject, subject_uid, format, digest, summary_json, summary_hash, nonce, return_url, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(id, client, b.instance, subject.slug, subject.uid, format, b.digest, summary_json, await summaryHash(b.summary), nonce, b.return_url, t,
     plus(Math.min(ttl, REQUEST_TTL_MAX))).run();
   return json({ request_id: id, sign_url: `${env.ORIGIN}/sign?r=${id}` }, 201);
 }
@@ -228,12 +239,14 @@ async function redeemResult(client, request, env) {
   ).bind(t, row.id, t).run();
   if (r.meta.changes !== 1) return notFound();
   const key = await env.DB.prepare('SELECT credential_id, public_key, alg, created_at FROM member_passkeys WHERE credential_id = ?').bind(row.credential_id).first();
-  const { context } = await signingContext({ ...row, request_id: row.id });
-  const who = await env.DB.prepare('SELECT name FROM members WHERE slug = ?').bind(row.subject).first();
+  const { context } = await contextFor(row);
+  const who = await env.DB.prepare('SELECT name, uid FROM members WHERE slug = ?').bind(row.subject).first();
   return json({
-    request_id: row.id, subject: row.subject, subject_name: who?.name ?? null, client: row.client, instance: row.instance,
+    // `subject` is the value inside the signed context: the slug (pi-sign/1) or the uid (pi-sign/2).
+    request_id: row.id, subject: signedSubject(row), subject_slug: row.subject, subject_uid: row.subject_uid ?? who?.uid ?? null,
+    subject_name: who?.name ?? null, client: row.client, instance: row.instance,
     digest: row.digest, nonce: row.nonce, summary_hash: row.summary_hash, summary: JSON.parse(row.summary_json),
-    format: 'pi-sign/1', context,
+    format: row.format || SIGN_FORMAT, context,
     credential: { id: key.credential_id, public_key: JSON.parse(key.public_key), alg: key.alg, created_at: key.created_at },
     assertion: { authenticator_data: row.authenticator_data, client_data_json: row.client_data_json, signature: row.signature },
     rp_id: env.RP_ID, origin: env.ORIGIN, verified_at: row.verified_at,
@@ -241,12 +254,12 @@ async function redeemResult(client, request, env) {
 }
 
 async function personPasskeys(slug, env) {
-  const m = await env.DB.prepare('SELECT slug, name FROM members WHERE slug = ?').bind(slug).first();
+  const m = await findMember(env, slug, 'slug, uid, name');   // uid, current slug or retired slug
   if (!m) return notFound();
   const { results } = await env.DB.prepare(
     'SELECT credential_id, public_key, alg, created_at, revoked_at FROM member_passkeys WHERE member_slug = ? ORDER BY id'
-  ).bind(slug).all();
-  return json({ subject: slug, subject_name: m.name, passkeys: results.map(r => ({
+  ).bind(m.slug).all();
+  return json({ subject: m.slug, subject_uid: m.uid, subject_name: m.name, passkeys: results.map(r => ({
     id: r.credential_id, public_key: JSON.parse(r.public_key), alg: r.alg, created_at: r.created_at, revoked_at: r.revoked_at,
   })) });
 }
@@ -281,7 +294,7 @@ async function signInfo(id, member, env) {
   const { results: keys } = await env.DB.prepare(
     'SELECT credential_id, transports FROM member_passkeys WHERE member_slug = ? AND revoked_at IS NULL'
   ).bind(member.slug).all();
-  const { challenge } = await signingContext({ ...row, request_id: row.id });
+  const { challenge } = await contextFor(row);
   return json({
     request_id: row.id, client: row.client, instance: row.instance, summary: JSON.parse(row.summary_json),
     expires_at: row.expires_at, rp_id: env.RP_ID, challenge,
@@ -299,7 +312,7 @@ async function submitSignature(id, member, request, env) {
     'SELECT credential_id, public_key, sign_count FROM member_passkeys WHERE credential_id = ? AND member_slug = ? AND revoked_at IS NULL'
   ).bind(a.id, member.slug).first();
   if (!key) return bad('That passkey is not an active passkey of yours.');
-  const { challenge } = await signingContext({ ...row, request_id: row.id });
+  const { challenge } = await contextFor(row);
   let result;
   try {
     result = await verifyAssertion(

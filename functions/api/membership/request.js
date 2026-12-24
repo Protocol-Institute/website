@@ -5,6 +5,7 @@
 import { EVENT_TAGS } from '../../_shared/tags.js';
 import { normalizeGithubUser } from '../../_shared/github-user.js';
 import { sendWelcomeEmail } from '../../_shared/welcome.js';
+import { newMemberSlug } from '../../_shared/member-ids.js';
 
 const CRM_TAG_MAP = {
   'SoP23':                    'tag_sop23',
@@ -93,7 +94,8 @@ export async function onRequestPost({ request, env }) {
       }
       const tagValues = EVENT_TAGS.map(col => tagSet.has(col) ? 1 : 0);
 
-      const memberSlug = email.split('@')[0].replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      // From the name, not the email: slugs are public (URLs, apps). See _shared/member-ids.js.
+      const memberSlug = await newMemberSlug(env, name, email);
       const today = new Date().toISOString().slice(0, 10);
       const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 

@@ -1,4 +1,5 @@
 import { profileColumns } from '../../../_shared/developer-contract.js';
+import { findMember } from '../../../_shared/member-ids.js';
 
 function problem(status, title) {
   return Response.json({ status, title }, {
@@ -9,9 +10,8 @@ function problem(status, title) {
 
 export async function onRequestGet({ env, params }) {
   try {
-    const member = await env.DB.prepare(
-      `SELECT ${profileColumns} FROM members WHERE slug = ? AND is_public = 1`
-    ).bind(params.slug).first();
+    // {slug} may also be the member's id or a retired slug; hidden profiles are 404 either way.
+    const member = await findMember(env, params.slug, profileColumns, 'is_public = 1');
     if (!member) return problem(404, 'Member not found');
     return Response.json(member, { headers: { 'Cache-Control': 'no-store' } });
   } catch {

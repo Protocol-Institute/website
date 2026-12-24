@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handle } from '../auth/src/handlers.js';
 import { b64urlEncode, b64urlDecode, sha256, sha256hex, verifyAssertion, derToRaw } from '../functions/_shared/webauthn.js';
-import { canonicalJson, signingContext } from '../functions/_shared/signing.js';
+import { canonicalJson, signingContext, signingContextFor } from '../functions/_shared/signing.js';
 
 const RP_ID = 'auth.protocol-institute.org';
 const ORIGIN = 'https://auth.protocol-institute.org';
@@ -37,6 +37,13 @@ beforeEach(async () => {
   db.exec(`CREATE TABLE members (slug TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, type TEXT DEFAULT 'human');
            CREATE TABLE auth_pins (email TEXT PRIMARY KEY, pin_hash TEXT, expires_at TEXT);`);
   db.exec(readFileSync(new URL('../db/migrations/073_passkeys_signing.sql', import.meta.url), 'utf8'));
+  // Stand-ins for the tables 075's rename trigger updates.
+  db.exec(`CREATE TABLE projects (lead_slug TEXT); CREATE TABLE project_team (member_slug TEXT, approved_by TEXT);
+           CREATE TABLE project_challenges (linked_by TEXT); CREATE TABLE program_hosts (member_slug TEXT);
+           CREATE TABLE member_roles (member_slug TEXT); CREATE TABLE challenges (posed_by_slug TEXT, communicated_by_slug TEXT);
+           CREATE TABLE cogergo_items (contributed_by_slug TEXT); CREATE TABLE cogergo_comments (member_slug TEXT);
+           CREATE TABLE project_bdfx_enrollments (requested_by TEXT);`);
+  db.exec(readFileSync(new URL('../db/migrations/075_member_uid.sql', import.meta.url), 'utf8'));
   for (const [slug, email, name] of [['bdfx-test-ann', 'ann@example.test', 'Ann'], ['bdfx-test-bo', 'bo@example.test', 'Bo']]) {
     db.prepare('INSERT INTO members (slug, email, name) VALUES (?, ?, ?)').run(slug, email, name);
     db.prepare('INSERT INTO auth_pins VALUES (?, ?, ?)').run(`session:${email}`, await sha256hex(`tok-${slug}`), '2099-01-01T00:00:00Z');
@@ -371,4 +378,75 @@ test('the main site may read the member\'s own passkey list, and nothing else cr
   assert.equal(other.headers.get('Access-Control-Allow-Origin'), null);
   const sign = await get('/api/sign/x', 'bdfx-test-ann');
   assert.equal(sign.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+
+// ── permanent member ids (migration 075) and pi-sign/2 ────────────────────
+
+const uidOf = slug => db.prepare('SELECT uid FROM members WHERE slug = ?').get(slug).uid;
+
+test('every member gets a permanent uid, and it cannot change', () => {
+  const ann = uidOf('bdfx-test-ann');
+  assert.match(ann, /^pim_[0-9a-f]{20}$/);
+  assert.notEqual(ann, uidOf('bdfx-test-bo'));
+  assert.throws(() => db.prepare("UPDATE members SET uid = 'pim_00000000000000000000' WHERE slug = 'bdfx-test-ann'").run(), /cannot change/);
+});
+
+test('pi-sign/2: the uid is the signed subject, and the proof verifies', async () => {
+  const auth = await enroll();
+  const uid = uidOf('bdfx-test-ann');
+  const req = await newRequest({ format: 'pi-sign/2', subject: uid });
+  assert.equal(req.status, 201, JSON.stringify(req.data));
+  const info = await call('GET', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann' });
+  assert.equal(info.status, 200);
+  const r = await call('POST', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann', body: { credential: await auth.assert(info.data.challenge) } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const red = await call('POST', '/api/signing-results/redeem', { bearer: BDFX_SECRET, body: { result: new URL(r.data.redirect).searchParams.get('result') } });
+  const p = red.data;
+  assert.equal(p.format, 'pi-sign/2');
+  assert.equal(p.subject, uid); assert.equal(p.subject_uid, uid); assert.equal(p.subject_slug, 'bdfx-test-ann');
+  const expected = await signingContextFor('pi-sign/2', { client: 'bdfx', digest: DIGEST, instance: 'pi', nonce: p.nonce,
+    request_id: req.data.request_id, subject: uid, summary_hash: await sha256hex(canonicalJson(SUMMARY)) });
+  assert.equal(p.context, expected.context);
+  assert.equal(JSON.parse(p.context).v, 'pi-sign/2');
+  await verifyAssertion({ authenticatorData: p.assertion.authenticator_data, clientDataJSON: p.assertion.client_data_json, signature: p.assertion.signature },
+    { challenge: expected.challenge, origin: ORIGIN, rpId: RP_ID, publicKey: p.credential.public_key, signCount: 0 });
+});
+
+test('pi-sign/2 survives a slug rename mid-request; pi-sign/1 stays as it was', async () => {
+  const auth = await enroll();
+  const uid = uidOf('bdfx-test-ann');
+  const req = await newRequest({ format: 'pi-sign/2', subject: uid });
+  const info = await call('GET', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann' });
+  db.prepare("UPDATE members SET slug = 'ann-renamed' WHERE slug = 'bdfx-test-ann'").run();
+  const cookie = 'pi_session=tok-bdfx-test-ann:' + encodeURIComponent('ann@example.test');
+  const res = await handle(new Request(`${ORIGIN}/api/sign/${req.data.request_id}`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie },
+    body: JSON.stringify({ credential: await auth.assert(info.data.challenge) }) }), env);
+  assert.equal(res.status, 200, await res.clone().text());
+});
+
+test('subject rules: pi-sign/2 needs a uid, pi-sign/1 a current slug, unknown formats are refused', async () => {
+  assert.equal((await newRequest({ format: 'pi-sign/2', subject: 'bdfx-test-ann' })).status, 400);
+  assert.equal((await newRequest({ format: 'pi-sign/2', subject: 'pim_00000000000000000000' })).status, 400);
+  assert.equal((await newRequest({ subject: uidOf('bdfx-test-ann') })).status, 400);
+  assert.equal((await newRequest({ format: 'pi-sign/3' })).status, 400);
+  assert.equal((await newRequest({ format: 'pi-sign/1' })).status, 201);
+});
+
+test('passkey lookup accepts the uid, the slug and a retired slug', async () => {
+  await enroll();
+  const uid = uidOf('bdfx-test-ann');
+  db.prepare("UPDATE members SET slug = 'ann-renamed' WHERE slug = 'bdfx-test-ann'").run();
+  for (const ref of [uid, 'ann-renamed', 'bdfx-test-ann']) {
+    const r = await call('GET', `/api/people/${ref}/passkeys`, { bearer: HOST_SECRET });
+    assert.equal(r.status, 200, ref);
+    assert.equal(r.data.subject, 'ann-renamed'); assert.equal(r.data.subject_uid, uid); assert.equal(r.data.passkeys.length, 1);
+  }
+  assert.throws(() => db.prepare("INSERT INTO members (slug, email, name) VALUES ('bdfx-test-ann', 'x@example.test', 'X')").run(), /retired/);
+});
+
+test('new passkeys use the uid as the WebAuthn user handle', async () => {
+  const opts = await call('POST', '/api/me/passkeys/options', { member: 'bdfx-test-ann', body: {} });
+  assert.equal(new TextDecoder().decode(b64urlDecode(opts.data.options.user.id)), uidOf('bdfx-test-ann'));
 });

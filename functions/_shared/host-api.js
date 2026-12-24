@@ -42,7 +42,7 @@ export async function hostPerson(env, row, siteOrigin) {
     env.DB.prepare('SELECT role FROM member_roles WHERE member_slug = ? ORDER BY role').bind(row.slug).all(),
     env.DB.prepare('SELECT program_slug FROM program_hosts WHERE member_slug = ? ORDER BY program_slug').bind(row.slug).all(),
     row.owner_email
-      ? env.DB.prepare('SELECT slug FROM members WHERE email = ?').bind(row.owner_email).first()
+      ? env.DB.prepare('SELECT slug, uid FROM members WHERE email = ?').bind(row.owner_email).first()
       : null,
     env.DB.prepare(`SELECT ${contributorDefaultSql()} AS yes FROM members WHERE slug = ?`).bind(row.slug).first(),
   ]);
@@ -57,14 +57,17 @@ export async function hostPerson(env, row, siteOrigin) {
   const photo = row.photo_r2_key && !row.photo_r2_key.startsWith('private/')
     ? `${siteOrigin}/assets/${row.photo_r2_key}` : null;
   return {
-    id: row.slug,
+    id: row.slug,     // the slug, kept for existing clients; store `uid` instead
+    uid: row.uid,     // permanent (migration 075)
+    slug: row.slug,
     name: row.name,
     url: row.is_public ? `${siteOrigin}/members/profile?slug=${encodeURIComponent(row.slug)}` : null,
     photo,
     type: row.type === 'ai' ? 'ai' : 'human',
     operator: operator?.slug ?? null,
+    operator_uid: operator?.uid ?? null,
     groups,
   };
 }
 
-export const PERSON_COLUMNS = 'slug, name, type, photo_r2_key, is_public, is_admin, tier, owner_email';
+export const PERSON_COLUMNS = 'uid, slug, name, type, photo_r2_key, is_public, is_admin, tier, owner_email';

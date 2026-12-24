@@ -12,9 +12,11 @@ import { onRequestGet as programs } from '../../functions/api/v1/programs.js';
 
 const db = new DatabaseSync(':memory:');
 db.exec(`
-  CREATE TABLE members(slug, name, bio, website, github_username, is_public, email, is_admin);
-  INSERT INTO members VALUES ('public', 'Ada', NULL, NULL, NULL, 1, 'private@example.test', 1),
-                            ('hidden', 'Bea', NULL, NULL, NULL, 0, 'hidden@example.test', 0);
+  CREATE TABLE members(slug, name, bio, website, github_username, is_public, email, is_admin, uid);
+  INSERT INTO members VALUES ('public', 'Ada', NULL, NULL, NULL, 1, 'private@example.test', 1, 'pim_00000000000000000001'),
+                            ('hidden', 'Bea', NULL, NULL, NULL, 0, 'hidden@example.test', 0, 'pim_00000000000000000002');
+  CREATE TABLE member_slug_history(slug, uid);
+  INSERT INTO member_slug_history VALUES ('ada-old', 'pim_00000000000000000001'), ('bea-old', 'pim_00000000000000000002');
 `);
 const env = { DB: { prepare(sql) {
   return { bind(...values) { return {
@@ -29,9 +31,11 @@ assert.deepEqual(operation.security, []);
 const visible = await read('public');
 assert.equal(visible.status, 200);
 const member = await visible.json();
-assert.deepEqual(member, { slug: 'public', name: 'Ada', bio: null, website: null, github_username: null });
+assert.deepEqual(member, { id: 'pim_00000000000000000001', slug: 'public', name: 'Ada', bio: null, website: null, github_username: null });
+// The permanent id and a retired slug find the same member, under the current slug.
+for (const ref of ['pim_00000000000000000001', 'ada-old']) assert.deepEqual(await (await read(ref)).json(), member);
 assert.deepEqual(Object.keys(member).sort(), operation.responses[200].content['application/json'].schema.required.toSorted());
-for (const slug of ['hidden', 'missing']) {
+for (const slug of ['hidden', 'missing', 'pim_00000000000000000002', 'bea-old', 'pim_00000000000000000009']) {
   const denied = await read(slug);
   assert.equal(denied.status, 404);
   assert.equal(denied.headers.get('content-type'), 'application/problem+json');

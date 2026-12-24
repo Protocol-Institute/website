@@ -1,6 +1,7 @@
 // The same operation definition drives discovery and the public profile projection.
 const nullableText = { type: ['string', 'null'] };
 const publicFields = {
+  id: { type: 'string', description: 'Permanent member id (pim_…). Store this; slugs can be renamed.' },
   slug: { type: 'string' },
   name: { type: 'string' },
   bio: nullableText,
@@ -8,7 +9,7 @@ const publicFields = {
   github_username: nullableText,
 };
 
-export const profileColumns = Object.keys(publicFields).join(', ');
+export const profileColumns = Object.keys(publicFields).map(k => (k === 'id' ? 'uid AS id' : k)).join(', ');
 
 function response(description, mediaType, schema) {
   return { description, content: { [mediaType]: { schema } } };

@@ -88,7 +88,7 @@ The issuer owns client registration, consent, grants, tokens, and signing keys. 
 
 1. Register one confidential BDFX client per environment with exact callback URI, display name, allowed scopes, credential, and owner. Use `https://bdfx.protocol-institute.org` for the PI instance and an isolated staging callback. Keep dynamic registration disabled for the pilot.
 2. BDFX's backend starts authorization code flow with `S256` PKCE, `state`, and OIDC `nonce`. The issuer authenticates the member through PI and shows the app, audience, and requested data at consent. The PI API resource identifier is proposed as `https://protocol-institute.org/api/v1`.
-3. BDFX exchanges the one-time code on its backend and validates issuer, signature, audience, expiry, and nonce on the ID token. An immutable, non-recycled OIDC subject maps to the PI member record. Existing BDFX log references retain their slugs. Specify how slug aliases, deleted members, and future identifier changes resolve before cutover.
+3. BDFX exchanges the one-time code on its backend and validates issuer, signature, audience, expiry, and nonce on the ID token. An immutable, non-recycled OIDC subject maps to the PI member record. **Built (migration 075, 2026-12-24):** `members.uid` (`pim_…`) is that subject; it is already served by the Host API, v1 (`id`), the passkey lookup and `pi-sign/2`. Retired slugs resolve through `member_slug_history` and are never reissued, as are deleted members' slugs. Existing BDFX log references retain their slugs.
 4. BDFX stores tokens server-side and issues a Secure, HttpOnly, host-only app cookie. Use origin and CSRF checks for changes. For each protected read, PI validates token purpose, issuer, expiry, resource audience, client, active grant, scope, and record-specific permissions. The ID token is for BDFX's sign-in, and PI's access token is for PI resources.
 5. Start with short-lived access tokens, proposed at ten minutes, and omit refresh in the pilot unless workflow testing shows reauthorization interrupts real work. For prompt revocation, prefer opaque tokens with authenticated introspection if the provider proves resource binding and acceptable latency. A JWT implementation needs an online grant-status check where immediate revocation is promised. If refresh is needed, use bounded grants with rotation, atomic reuse detection, and family revocation. Define separate actions for BDFX sign-out, PI sign-out, disconnecting an app, and disabling a client. Check current PI authority before each sensitive BDFX action and fail closed on unavailable authorization data.
 
@@ -136,7 +136,7 @@ For rollback, disable BDFX's client and revoke its grants independently of other
 
 ## Decisions to close before production
 
-- Confirm BDFX's Operations access, member reference visibility, and the capabilities it currently derives from `isAdmin`.
+- Confirm BDFX's Operations access and member reference visibility. (Capabilities: the site now declares `admin`, `role:partner` and `role:bdfx-contributor`, and BDFX decides what they permit. Stable subject: `members.uid`, migration 075.)
 - Select the provider, issuer storage, and PIN bridge after the staging prototype proves session isolation, stable subject mapping, code redemption, and revocation.
 - Agree on precisely when PI logout ends app sessions, how soon clients observe changes, and whether the pilot needs refresh tokens.
 - Confirm the production BDFX callback, grant owners, rotation and incident responsibilities, and the migration path for Blyg or other existing Host API consumers.

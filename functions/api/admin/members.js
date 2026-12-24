@@ -10,6 +10,7 @@ import { sendWelcomeEmail } from '../../_shared/welcome.js';
 import { getSession } from '../../_shared/session.js';
 import { normalizeGithubUser } from '../../_shared/github-user.js';
 import { ASSIGNABLE_ROLES, contributorDefaultSql } from '../../_shared/member-roles.js';
+import { newMemberSlug, slugAvailable } from '../../_shared/member-ids.js';
 
 const EDITABLE_FIELDS = new Set([
   'email', 'name', 'bio', 'website', 'photo_r2_key', 'city', 'discord_handle', 'github_username',
@@ -161,7 +162,11 @@ export async function onRequestPost({ request, env }) {
   }
 
   // Approve
-  const memberSlug = slug || email.split('@')[0].replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  // An admin may name the slug; otherwise it comes from the name (slugs are public, emails aren't).
+  if (slug && !await slugAvailable(env, slug)) {
+    return Response.json({ error: `The slug "${slug}" is taken or retired` }, { status: 409 });
+  }
+  const memberSlug = slug || await newMemberSlug(env, req.name, email);
   const events = JSON.parse(req.qualifying_events || '[]');
   const tagValues = TAG_COLUMNS.map(col => events.includes(col) ? 1 : 0);
   const today = new Date().toISOString().slice(0, 10);

@@ -109,6 +109,21 @@ Sessions expire in 90 days (24 hours for admins) and are deleted on logout.
 One row per approved member. `email` is the primary key and the identity used
 in session cookies. `slug` is unique and used for profile URLs.
 
+**Member ids (migration 075).** Each member has three names:
+
+- `uid`: permanent and opaque (`pim_` + 20 hex), assigned by a trigger on insert and never
+  changed or reused. **Apps store this.**
+- `slug`: the site's internal key and the readable name in URLs. New slugs come from the
+  member's name (`jenna-dixon`, then `-2`, `-3`), not their email, because slugs are public.
+  An admin can rename one by hand (SQL). A trigger records the old slug in
+  `member_slug_history` and moves every reference to the new one. Old slugs keep resolving
+  (Host API, v1, passkey lookup) and are never given to anyone else, nor is the slug of a
+  deleted member.
+- `email`: sign-in only, never shown to apps.
+
+Code: `functions/_shared/member-ids.js`. A new column that holds a member slug must be added
+to the `members_slug_rename` trigger (see migration 075).
+
 ### `membership_requests`
 Tracks all applications. `email` is the primary key, so each email can only
 ever have one application record. Status is one of `pending`, `approved`,
@@ -199,7 +214,7 @@ email address.
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/api/host/session` | `200 { person }` for an approved member whose forwarded `Cookie` holds a valid `pi_session`; otherwise `401`, with the same body whether the cookie is missing, expired, forged or a pending applicant's |
-| GET | `/api/host/people/{slug}` | `200 { person }`, or `404` |
+| GET | `/api/host/people/{ref}` | `200 { person }`, or `404`. `{ref}` is the member's uid, current slug or a retired slug |
 | GET | `/api/host/groups` | `200 { groups: [{ ref, title }] }`, the groups an app can grant rights to |
 | GET | `/api/host/projects` | `200 { projects }` with approved PI projects whose BDFX enrollment is requested or active. See [BDFX project data](#bdfx-membership-and-project-data) |
 
@@ -216,10 +231,12 @@ const response = await fetch('https://protocol-institute.org/api/host/session', 
 
 A 401 from the session endpoint means the app cannot establish or revalidate the Institute session. A 401 from the other endpoints means the bearer credential was rejected. For access, ask the website maintainers to provision the app's server-side secret.
 
-`person` is `{ id, name, url, photo, type, operator, groups }`:
-- `id` is the member slug.
+`person` is `{ id, uid, slug, name, url, photo, type, operator, operator_uid, groups }`:
+- `uid` is the permanent member id (migration 075). **Store this.** Slugs can be renamed.
+- `slug` is the current slug. `id` is also the slug, kept for existing clients; it will become the
+  uid once BDFX reads `uid`.
 - `url` is the public profile page, or `null` when `is_public = 0`.
-- `operator` is the slug of the human who manages an AI record (from `owner_email`).
+- `operator` / `operator_uid` are the slug and uid of the human who manages an AI record (from `owner_email`).
 - `groups` lists the member's groups:
   - `admin` (`is_admin`);
   - `tier:<tier>`;
@@ -260,7 +277,7 @@ The planned budget is for planning. Available balances and financial records
 come from BDFX.
 
 The Host API project response includes only `ref` (`pi-project:<id>`, stable across
-slug changes), `slug`, `title`, `ownerIds` (the current PI project lead, if present), `owners` (the same people as `{id, name}`),
+slug changes), `slug`, `title`, `ownerIds` (the current PI project lead's slug, if present), `owners` (the same people as `{id, uid, name}`; store `uid`),
 and `enrollment: { status, fundRef }`. It excludes review notes and budget details.
 PI project-team membership does not grant BDFX fund permissions. The route uses
 app authorization and does not require an Institute browser session.
@@ -314,10 +331,10 @@ the custom domain is created with its DNS record on first deploy.
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
-| `POST /api/signing-requests` | `BDFX_SIGNING_SECRET` | Create a request: `{subject, instance, digest, summary, return_url, expires_in}` -> `201 {request_id, sign_url}` |
+| `POST /api/signing-requests` | `BDFX_SIGNING_SECRET` | Create a request: `{format, subject, instance, digest, summary, return_url, expires_in}` -> `201 {request_id, sign_url}`. `format` is `pi-sign/1` (default; `subject` = current slug) or `pi-sign/2` (`subject` = the member's uid) |
 | `GET /sign?r=<request_id>` | member session | Review page; the member signs with a passkey |
-| `POST /api/signing-results/redeem` | `BDFX_SIGNING_SECRET` | Redeem the one-time `result` -> the proof, with `subject_name` (the member's full name) |
-| `GET /api/people/<slug>/passkeys` | `BDFX_SIGNING_SECRET` or `HOST_API_SECRET` | `{subject, subject_name, passkeys}`: every passkey, revoked ones included, with public keys |
+| `POST /api/signing-results/redeem` | `BDFX_SIGNING_SECRET` | Redeem the one-time `result` -> the proof, with `format`, `subject` (as signed), `subject_slug`, `subject_uid` and `subject_name` |
+| `GET /api/people/<ref>/passkeys` | `BDFX_SIGNING_SECRET` or `HOST_API_SECRET` | `<ref>` = uid, slug or retired slug. `{subject (current slug), subject_uid, subject_name, passkeys}`: every passkey, revoked ones included, with public keys |
 
 - The client is fixed by the secret, never by the body; only BDFX holds `BDFX_SIGNING_SECRET`.
 - `return_url` must start with `https://bdfx.protocol-institute.org/` or
@@ -332,11 +349,13 @@ the custom domain is created with its DNS record on first deploy.
 - Responses are `Cache-Control: private, no-store`, hold no email, and every authentication failure
   returns the same 401 body. Pages send a strict CSP with `frame-ancestors 'none'`.
 
-### Signing context, format `pi-sign/1`
+### Signing context, formats `pi-sign/1` and `pi-sign/2`
 
 ```
 summary_hash = hex(SHA-256(canonical(summary)))
-context      = canonical({client, digest, instance, nonce, request_id, subject, summary_hash, v: "pi-sign/1"})
+context      = canonical({client, digest, instance, nonce, request_id, subject, summary_hash, v})
+               pi-sign/1: subject = the member's slug, v = "pi-sign/1"   (frozen)
+               pi-sign/2: subject = the member's uid,  v = "pi-sign/2"   (migration 075; use this)
 challenge    = SHA-256(UTF-8(context))            -- base64url in clientDataJSON.challenge
 canonical(x) = JSON, object keys sorted at every level, no whitespace (summaries hold only strings)
 ```
@@ -345,9 +364,12 @@ Implemented in `functions/_shared/signing.js`. Changing it means a new version, 
 redeem response carries `context` (the exact text), the fields it was built from, the credential
 (`id`, JWK `public_key`, `alg`, `created_at`), the assertion (`authenticator_data`,
 `client_data_json`, `signature`: base64url, signature in DER), `rp_id`, `origin` and `verified_at`.
-The client recomputes the context and verifies the assertion itself. `subject_name` (the member's
-full name) is for display only and is not part of the signed context; `subject` (the slug) is the
-stable id.
+The client recomputes the context and verifies the assertion itself. `subject` is the value inside
+the signed context: the slug for `pi-sign/1`, the uid for `pi-sign/2`. `subject_uid` is the stable id
+to store; `subject_slug` and `subject_name` are for display and are not signed. A `pi-sign/2` request
+survives a slug rename mid-ceremony; a `pi-sign/1` request's subject follows the rename, so its
+context no longer matches what the client sent. New passkeys carry the uid as their WebAuthn user
+handle (older ones carry the slug; nothing reads it).
 
 ## Known limitations and future improvements
 
