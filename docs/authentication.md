@@ -405,6 +405,7 @@ members' permanent ids as `sub`, and the site's own sign-in.
 | `POST /oauth/revoke` | RFC 7009 token revocation |
 | `GET /api/me/apps`, `POST /api/me/apps/<id>/revoke` | Members' connected apps, listed on the passkeys page. Disconnecting revokes consent and tokens |
 
+The website publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource` naming this provider.
 On the website, `GET /api/v1/me` takes a bearer access token with `pi:self:read` and returns
 `{ id (uid), slug, name, url, photo, type, operator, groups }`. Errors are `problem+json` with an
 RFC 6750 `WWW-Authenticate` challenge. A token stops working at once when it is revoked, its
