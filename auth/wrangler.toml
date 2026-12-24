@@ -4,6 +4,7 @@
 # Never change RP_ID once production passkeys exist: credentials are bound to it.
 
 name = "pi-auth"
+account_id = "7e8c7969b2464d23795c555bc6a32af8"   # Team@protocol-institute.org (same account as pi-members)
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 workers_dev = false
