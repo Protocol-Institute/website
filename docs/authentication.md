@@ -243,7 +243,10 @@ truth (migration 069, Session 74). The groups endpoint lists `role:partner` and
 role, shown in the member directory, and it is BDFX's partner set. The host `admin` group
 (`is_admin`) is BDFX's admins, who are ex officio partners. In the directory these are the
 **Team** (`team_core`, kept equal to `is_admin`): Team is the label, admin the authority. The session and person endpoints return each role
-only for members explicitly assigned it in `member_roles`. PI admins manage roles using
+for members assigned it in `member_roles`. One role is also derived: `role:bdfx-contributor`
+is held by default by every admin, Manager (tier `team`), Research Lead (the rule in
+`functions/_shared/research-leads.js`), host of any program and Partner, none of which a
+member can set for themselves. AI records never get it by default; a `member_roles` row grants it to anyone else. PI admins manage roles using
 the existing role-assignment process. BDFX decides what the groups permit. A PI
 contributor classification does not grant eligibility to claim from a specific
 fund. That eligibility is managed in BDFX.

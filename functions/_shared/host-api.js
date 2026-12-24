@@ -7,6 +7,7 @@
 // Responses hold ids, names and groups, never an email.
 
 import { sessionVaryingJson } from './response.js';
+import { researchLeadSql } from './research-leads.js';
 
 async function digest(value) {
   return crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -32,19 +33,32 @@ export const notFound = () => sessionVaryingJson({ error: 'Not found' }, { statu
  *
  * Groups: `admin` (is_admin), `tier:<tier>`, `role:<name>` (member_roles), and
  * `hosts:<program>` (program_hosts).
+ *
+ * `role:bdfx-contributor` is also granted by default to every admin, Manager (tier 'team'),
+ * Research Lead (functions/_shared/research-leads.js), host of any program and Partner;
+ * none of those can be self-set. AI records are left out: they don't file claims. A
+ * member_roles row can grant it to anyone else.
  */
+export const CONTRIBUTOR_ROLE = 'bdfx-contributor';
+
 export async function hostPerson(env, row, siteOrigin) {
-  const [roles, hosts, operator] = await Promise.all([
+  const [roles, hosts, operator, lead] = await Promise.all([
     env.DB.prepare('SELECT role FROM member_roles WHERE member_slug = ? ORDER BY role').bind(row.slug).all(),
     env.DB.prepare('SELECT program_slug FROM program_hosts WHERE member_slug = ? ORDER BY program_slug').bind(row.slug).all(),
     row.owner_email
       ? env.DB.prepare('SELECT slug FROM members WHERE email = ?').bind(row.owner_email).first()
       : null,
+    env.DB.prepare(`SELECT ${researchLeadSql('members.slug')} AS is_lead FROM members WHERE slug = ?`).bind(row.slug).first(),
   ]);
+  const roleNames = new Set(roles.results.map(r => r.role));
+  const qualifies = row.is_admin || row.tier === 'team' || lead?.is_lead || hosts.results.length || roleNames.has('partner');
+  if (qualifies && row.type !== 'ai') {
+    roleNames.add(CONTRIBUTOR_ROLE);
+  }
   const groups = [
     ...(row.is_admin ? ['admin'] : []),
     ...(row.tier ? [`tier:${row.tier}`] : []),
-    ...roles.results.map(r => `role:${r.role}`),
+    ...[...roleNames].sort().map(r => `role:${r}`),
     ...hosts.results.map(h => `hosts:${h.program_slug}`),
   ];
   const photo = row.photo_r2_key && !row.photo_r2_key.startsWith('private/')
