@@ -1,7 +1,7 @@
 // Pages for auth.protocol-institute.org. Plain HTML shells; all dynamic text is set with
 // textContent by the scripts below (CSP: script-src 'self', no inline script).
 // Bump ASSET_V when the scripts or CSS change: they are cached for 5 minutes.
-const ASSET_V = '1';
+const ASSET_V = '2';
 
 function shell(env, title, main, script) {
   const site = env.SITE_ORIGIN;
@@ -40,11 +40,12 @@ export function managePage(env) {
           <input id="label" maxlength="80" placeholder="e.g. Laptop, Phone, 1Password">
           <button type="submit" id="add">Add passkey</button>
         </form>
+        <p class="continue" id="continue" hidden><a class="button" id="continue-link" href="#">Continue →</a></p>
         <p class="back"><a id="profile-link" href="${env.SITE_ORIGIN}/members/edit">Back to your profile</a></p>
       </section>
       <section id="signed-out" hidden>
         <p>Sign in to the Protocol Institute to manage your passkeys.</p>
-        <p><a class="button" href="${env.SITE_ORIGIN}/members/join?return=${encodeURIComponent(env.ORIGIN + '/')}">Sign in</a></p>
+        <p><a class="button" id="signin-link" href="${env.SITE_ORIGIN}/members/join?return=${encodeURIComponent(env.ORIGIN + '/')}">Sign in</a></p>
       </section>`, '/passkeys.js');
 }
 
@@ -65,7 +66,7 @@ export function signPage(env) {
         </div>
       </section>
       <section id="no-keys" hidden>
-        <p>You have no active passkey. <a href="/">Add one</a>, then come back to this page.</p>
+        <p>You have no active passkey. <a id="add-key-link" href="/">Add one</a>; you'll come back to this request afterwards.</p>
       </section>
       <section id="signed-out" hidden>
         <p>Sign in to the Protocol Institute to review this request.</p>
@@ -91,6 +92,23 @@ function webauthnSupported() { return !!(window.PublicKeyCredential && navigator
 `;
 
 export const MANAGE_JS = COMMON_JS + `
+// ?return=<url>: where to go after managing passkeys, e.g. back to a signing request or the profile editor.
+// Only Institute origins are honored.
+const RETURN_ORIGINS = [location.origin, document.body.dataset.site, 'https://bdfx.protocol-institute.org', 'https://bdfx-login-staging.protocol-institute.org'];
+const returnTo = (() => {
+  const r = new URLSearchParams(location.search).get('return');
+  try { const u = new URL(r); return RETURN_ORIGINS.includes(u.origin) ? u.href : null; } catch { return null; }
+})();
+function returnLabel(url) {
+  const u = new URL(url);
+  if (u.origin === location.origin && u.pathname === '/sign') return 'Continue to the signing request →';
+  if (u.origin === document.body.dataset.site) return u.pathname.startsWith('/members/dashboard') ? 'Back to your dashboard' : 'Back to the Protocol Institute';
+  return 'Back to ' + u.hostname.split('.')[0].toUpperCase();
+}
+if (returnTo) {
+  $('profile-link').href = returnTo; $('profile-link').textContent = returnLabel(returnTo);
+  $('signin-link').href = document.body.dataset.site + '/members/join?return=' + encodeURIComponent(location.href);
+}
 function fmt(d) { return d ? new Date(d.replace(' ', 'T') + (d.endsWith('Z') ? '' : 'Z')).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''; }
 async function load() {
   const r = await api('/api/me/passkeys');
@@ -142,6 +160,7 @@ $('add-form').addEventListener('submit', async (e) => {
     const r = await api('/api/me/passkeys', { method: 'POST', body: JSON.stringify(body) });
     if (!r.ok) throw new Error(r.data.error || 'The passkey was not saved.');
     $('label').value = ''; status('Passkey added.'); load();
+    if (returnTo) { $('continue-link').href = returnTo; $('continue-link').textContent = returnLabel(returnTo); $('continue').hidden = false; }
   } catch (err) {
     status(err.name === 'NotAllowedError' ? 'Cancelled.' : (err.name === 'InvalidStateError' ? 'This device already has a passkey here.' : err.message), true);
   } finally { btn.disabled = false; }
@@ -177,7 +196,10 @@ async function load() {
   }
   $('expires').textContent = new Date(info.expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   $('request').hidden = false;
-  if (!info.allow_credentials.length) { $('sign').hidden = true; $('no-keys').hidden = false; }
+  if (!info.allow_credentials.length) {
+    $('sign').hidden = true; $('no-keys').hidden = false;
+    $('add-key-link').href = '/?return=' + encodeURIComponent(location.href);
+  }
 }
 function addLink(text, href) { const p = document.createElement('p'); const a = document.createElement('a'); a.href = href; a.textContent = text; p.append(a); $('status').after(p); }
 function addReturn() {
@@ -235,5 +257,5 @@ button.secondary{background:transparent;color:#2A6B6B}button:disabled{opacity:.5
 .summary dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 20px;margin:0}
 .summary dt{color:#666}.summary dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .meta{font-size:14px;color:#666}.actions{display:flex;gap:12px;margin-top:20px}
-.back{margin-top:32px;font-size:14px}
+.back{margin-top:32px;font-size:14px}.continue{margin-top:24px}
 `;
