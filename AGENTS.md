@@ -132,14 +132,14 @@ pitchdeck/          Support deck (deck.html, deck.js, deck.css, marked.min.js)
 license/            /license — CC+ license for SoP23 outputs (body is static/license)
                     cogergo/ moved out Session 58 to its own repo (../cogergo, Protocol-Institute/cogergo, Pages project cogergo-site);
                     _redirects 301s /cogergo/* to cogergo.protocol-institute.org. Its tables still live in pi-members (migration 012)
-members/            /members — member directory (D1-backed, PIN auth). Filters: All · Admin (team_core) · Partners (member_roles 'partner') ·
+members/            /members — member directory (D1-backed, PIN auth). Filters: All · Team (team_core) · Partners (member_roles 'partner') ·
                     Managers (tier team, not core) · Research Leads (tier community_lead) · Researchers (tag_sig, self-reported) + More
-                    (Consultants, cohorts). **Session 74 (migration 069):** Admin = is_admin; the admin PATCH keeps team_core equal to it.
+                    (Consultants, cohorts). **Session 74 (migration 069):** Team members are the admins (is_admin); "Admin" is the permission, "Team" the label. The admin PATCH keeps team_core equal to is_admin.
                     The site declares every member role and right; BDFX reads `admin` and `role:partner` from the Host API as truth.
-                    Filter keys `team`/`extended_team` predate the rename and are kept for old links and blurb keys. Admin/Managers views
+                    Filter key `extended_team` predates the Managers rename and is kept for old links and blurb keys. Team/Managers views
                     sort by members.team_sort (migration 051); everything else alphabetical. **Session 60 (migration 059):** the Team view keys on
                     team_core alone (not tier), so a Research Lead can also be core team (Rafael Fernandez); members.team_cofounder drives the
-                    "Co-founder" badge (.cofounder-badge) beside the title on cards and profiles. Admin order: Venkat, Rafael, Tim Beiko
+                    "Co-founder" badge (.cofounder-badge) beside the title on cards and profiles. Team order: Venkat, Rafael, Tim Beiko
   join/             /members/join — login + registration flow. Auto-approves CRM contacts only; event claims, PiBoWriMo and the hackathon
                     included, go to admin review (Session 71)
   edit/             /members/edit?slug= — profile editor (no slug = your own); reached from the Edit link on /members/profile.

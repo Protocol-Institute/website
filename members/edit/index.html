@@ -180,13 +180,14 @@
               </fieldset>
             </section>
 
-            <section class="beta-preview" aria-labelledby="passkeys-title">
+            <section class="beta-preview" aria-labelledby="passkeys-title" id="passkeys-section">
               <h2 id="passkeys-title">Passkeys</h2>
-              <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
-              <p>Use a PI passkey to sign specific actions in apps that support PI signing, such as BDFX. Passkeys are managed on
-                auth.protocol-institute.org and always belong to the signed-in member, whichever profile is open here.</p>
+              <p class="beta-preview-note">New -- used by BDFX to sign financial actions.</p>
+              <p>A passkey lets you sign specific actions in apps that support Protocol Institute signing, such as BDFX.
+                It stays on your device or in your password manager. Passkeys are managed on auth.protocol-institute.org.</p>
+              <div id="passkeys-list"><p class="passkeys-empty">Loading your passkeys…</p></div>
               <div class="beta-preview-actions">
-                <a class="form-btn form-btn--secondary" href="https://auth.protocol-institute.org/">Manage your passkeys &rarr;</a>
+                <a class="form-btn form-btn--secondary" href="https://auth.protocol-institute.org/">Add or manage passkeys &rarr;</a>
               </div>
             </section>
 
@@ -297,6 +298,7 @@
     currentProfile = profile;
     document.getElementById('member-infrastructure-preview').hidden =
       profile.email !== userEmail || profile.type === 'ai';
+    if (profile.email === userEmail && profile.type !== 'ai') loadPasskeys();
     document.getElementById('name-input').value = profile.name || '';
     document.getElementById('email-readonly').textContent = profile.email || '';
     bio.setValue(profile.bio);
@@ -424,6 +426,36 @@
     if (profiles.length > 1 || isAdmin) {
       buildProfileSelector();
       document.getElementById('profile-select').value = start.email;
+    }
+  }
+
+  // Passkeys: read-only list of the signed-in member's own passkeys from auth.protocol-institute.org
+  // (credentialed CORS; managed there). Shown only in the own-profile block above.
+  let passkeysLoaded = false;
+  async function loadPasskeys() {
+    if (passkeysLoaded) return;
+    passkeysLoaded = true;
+    const box = document.getElementById('passkeys-list');
+    const fmt = d => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    try {
+      const res = await fetch('https://auth.protocol-institute.org/api/me/passkeys', { credentials: 'include' });
+      if (!res.ok) throw new Error();
+      const keys = (await res.json()).passkeys.filter(k => !k.revoked_at);
+      box.textContent = '';
+      if (!keys.length) {
+        const p = document.createElement('p'); p.className = 'passkeys-empty';
+        p.textContent = 'You have no passkeys yet.'; box.append(p); return;
+      }
+      for (const k of keys) {
+        const row = document.createElement('div'); row.className = 'beta-preview-row';
+        const info = document.createElement('div');
+        const name = document.createElement('strong'); name.textContent = k.label || 'Passkey';
+        const meta = document.createElement('p');
+        meta.textContent = 'Added ' + fmt(k.created_at) + (k.last_used_at ? ' · last used ' + fmt(k.last_used_at) : '');
+        info.append(name, meta); row.append(info); box.append(row);
+      }
+    } catch {
+      box.textContent = '';
     }
   }
 
