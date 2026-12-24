@@ -87,7 +87,11 @@ export async function onRequestPatch({ request, env }) {
     if (gh.error) return Response.json({ error: gh.error }, { status: 400 });
     updates.github_username = gh.value;
   }
-  const safe = Object.entries(updates).filter(([k]) => EDITABLE_FIELDS.has(k));
+  // Admin and is_admin are one concept (migration 069): team_core, which drives the
+  // directory's Admin view and the prospectus team appendix, follows is_admin.
+  delete updates.team_core;
+  if ('is_admin' in updates) updates.team_core = updates.is_admin ? 1 : 0;
+  const safe = Object.entries(updates).filter(([k]) => EDITABLE_FIELDS.has(k) || k === 'team_core');
   if (!safe.length) return Response.json({ error: 'No valid fields to update' }, { status: 400 });
 
   const setClauses = safe.map(([k]) => `${k} = ?`).join(', ');

@@ -111,7 +111,9 @@ def who(m) -> str:
 
 
 def team(d):
-    core = sorted((m for m in d["members"] if m["team_core"]), key=lambda m: m["team_sort"] or 99)
+    # The team appendix is the Admins (team_core) plus the co-founders, who stay listed whatever
+    # their current role (Timber moved to Managers in migration 069).
+    core = sorted((m for m in d["members"] if m["team_core"] or m["team_cofounder"]), key=lambda m: m["team_sort"] or 99)
     items = []
     for m in core:
         bio = bio_excerpt(m["bio"])
@@ -123,8 +125,8 @@ def team(d):
 def leads(d):
     items = []
     for m in d["members"]:
-        # Core team members are listed with the team, not again here.
-        if m["tier"] != "community_lead" or m["team_core"] or m["slug"] in NOT_FUNDING_LEADS:
+        # Admins and co-founders are listed with the team, not again here.
+        if m["tier"] != "community_lead" or m["team_core"] or m["team_cofounder"] or m["slug"] in NOT_FUNDING_LEADS:
             continue
         gs = [g["title"] for g in d["groups"] if any(h["slug"] == m["slug"] for h in g["hosts"])]
         bio = bio_excerpt(m["bio"])

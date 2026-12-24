@@ -27,10 +27,11 @@
 
       <div class="members-filter" id="filter-bar">
         <button class="filter-btn active" data-filter="">All</button>
-        <button class="filter-btn" data-filter="team">Team</button>
+        <button class="filter-btn" data-filter="team">Admin</button>
+        <button class="filter-btn" data-filter="partner">Partners</button>
+        <button class="filter-btn" data-filter="extended_team">Managers</button>
         <button class="filter-btn" data-filter="community_lead">Research Leads</button>
         <button class="filter-btn" data-filter="tag_sig">Researchers</button>
-        <button class="filter-btn" data-filter="extended_team">Extended Team</button>
         <button type="button" class="filter-more-toggle" id="filter-more-toggle" aria-expanded="false" aria-controls="filter-more">More <span class="nav-member-caret">&#9662;</span></button>
         <!-- Cohort and other secondary filters, revealed by More (opened automatically when one is active). -->
         <div class="members-filter-more" id="filter-more" hidden>
@@ -86,8 +87,11 @@
   }
 
   const FILTER_BLURBS = {
-    'team':          'The Protocol Institute\'s core team. For general inquiries, email <a href="mailto:team@protocol-institute.org">team@protocol-institute.org</a>.',
-    'extended_team': 'Editors, collaborators and AI systems who work alongside the core team on the Institute\'s programs.',
+    // Filter keys 'team' and 'extended_team' are kept from before the Session 74 rename
+    // (Admin, Managers) so old links and the static/members-* blurb keys keep working.
+    'team':          'The Protocol Institute\'s administrators. For general inquiries, email <a href="mailto:team@protocol-institute.org">team@protocol-institute.org</a>.',
+    'partner':       'Members who hold and distribute the Institute\'s funds as prime contractors. Admins are also partners ex officio.',
+    'extended_team': 'Editors, collaborators and AI systems who manage the Institute\'s programs and operations.',
     'community_lead':'Members who lead PI research activities, currently as Research Group hosts.',
     'consultant':    'PI members available for consulting on protocol design, governance, organizational protocolization, and strategy. Enquire directly with individual consultants. <a href="/consulting/policies">Consulting network policies →</a>',
     'tag_sop23':     'Fellows from the Summer of Protocols 2023 cohort — PI\'s inaugural grant program in protocol research.',
@@ -120,7 +124,10 @@
 
   function memberTags(m) {
     const tags = [];
-    if (m.tier === 'team') tags.push({ key: 'is_team', cls: 'member-tag--team' });
+    // Admin = team_core (kept equal to is_admin, migration 069); Manager = tier 'team' without it.
+    if (m.team_core) tags.push({ key: null, label: 'Admin', cls: 'member-tag--team' });
+    else if (m.tier === 'team') tags.push({ key: null, label: 'Manager', cls: 'member-tag--team' });
+    if (m.is_partner) tags.push({ key: null, label: 'Partner', cls: 'member-tag--team' });
     if (m.tier === 'community_lead' && m.community_lead_title)
       tags.push({ key: null, label: escHtml(m.community_lead_title), cls: 'member-tag--community-lead' });
     if (m.type === 'ai') tags.push({ key: null, label: 'AI', cls: 'member-tag--ai' });
@@ -234,7 +241,7 @@
     const isTeam = filter === 'team' || filter === 'extended_team';
     const isRich = isTeam || filter === 'consultant';
     list.className = isRich ? 'member-list member-list--cards' : 'member-list';
-    // Team (core) and Extended Team follow the hand-set team_sort order
+    // Admin and Managers follow the hand-set team_sort order
     // (migration 051); everything else stays alphabetical as the API returns it.
     if (isTeam) members = members.slice().sort((a, b) => (a.team_sort ?? 1e9) - (b.team_sort ?? 1e9) || a.name.localeCompare(b.name));
     list.innerHTML = members.map(isRich ? renderMemberCard : renderMemberList).join('');
@@ -254,6 +261,7 @@
       filtered = allMembers.filter(m => {
         if (filter === 'team') return !!m.team_core;
         if (filter === 'extended_team') return m.tier === 'team' && !m.team_core;
+        if (filter === 'partner') return !!m.is_partner;
         if (filter === 'community_lead') return m.tier === 'community_lead';
         // Consultants: require photo — members without one are not shown until they add one
         if (filter === 'consultant') return m.is_consultant && !!m.photo_r2_key;

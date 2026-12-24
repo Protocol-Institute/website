@@ -1,5 +1,5 @@
 // GET /api/members — public member directory endpoint
-// Query params: tag=team|community_lead|consultant|<event_tag>, type=human|ai
+// Query params: tag=team|partner|community_lead|consultant|<event_tag>, type=human|ai
 // Returns members with is_public=1, never includes email field
 
 import { VALID_TAGS, TAG_ALIASES } from '../_shared/tags.js';
@@ -9,7 +9,7 @@ export async function onRequestGet({ request, env }) {
   const tagParam = url.searchParams.get('tag');
   const typeParam = url.searchParams.get('type');
 
-  if (tagParam && !VALID_TAGS.includes(tagParam) && !TAG_ALIASES[tagParam]) {
+  if (tagParam && tagParam !== 'partner' && !VALID_TAGS.includes(tagParam) && !TAG_ALIASES[tagParam]) {
     return Response.json({ error: 'Invalid tag' }, { status: 400 });
   }
 
@@ -21,7 +21,8 @@ export async function onRequestGet({ request, env }) {
            tag_sop23, tag_sop24, tag_sop25, tag_ps25,
            tag_datus_nusas, tag_khlongs_subaks, tag_town_hall,
            tag_sig, tag_protocol_kit, tag_protocolized_writer,
-           consulting_expertise, consulting_contact, consulting_portfolio
+           consulting_expertise, consulting_contact, consulting_portfolio,
+           EXISTS (SELECT 1 FROM member_roles r WHERE r.member_slug = members.slug AND r.role = 'partner') AS is_partner
     FROM members
     WHERE is_public = 1
   `;
@@ -29,6 +30,8 @@ export async function onRequestGet({ request, env }) {
 
   if (tagParam === 'team') {
     query += ` AND (tier = 'team' OR team_core = 1)`;
+  } else if (tagParam === 'partner') {
+    query += ` AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_slug = members.slug AND r.role = 'partner')`;
   } else if (tagParam === 'community_lead') {
     query += ` AND tier = 'community_lead'`;
   } else if (tagParam === 'consultant') {

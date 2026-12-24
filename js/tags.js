@@ -8,7 +8,7 @@ window.PI_TAGS = {
     'tag_symposium_25', 'tag_symposium_26', 'tag_guest_speaker', 'tag_pibowrimo', 'tag_blygger_hackathon',
   ],
   LABELS: {
-    is_team: 'Team',
+    is_team: 'Manager',
     is_consultant: 'Consultant',
     tag_sop23: "SoP '23",
     tag_sop24: "SoP '24",

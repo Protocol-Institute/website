@@ -11,7 +11,8 @@ export async function onRequestGet({ request, env }) {
     const member = await env.DB.prepare(`
       SELECT slug, name, bio, website, type, photo_r2_key,
              tier, community_lead_title, is_team, team_title, team_cofounder,
-             city, discord_handle, github_username
+             team_core, city, discord_handle, github_username,
+             EXISTS (SELECT 1 FROM member_roles r WHERE r.member_slug = members.slug AND r.role = 'partner') AS is_partner
       FROM members
       WHERE slug = ? AND is_public = 1
     `).bind(slug).first();
