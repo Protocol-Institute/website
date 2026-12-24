@@ -229,8 +229,9 @@ async function redeemResult(client, request, env) {
   if (r.meta.changes !== 1) return notFound();
   const key = await env.DB.prepare('SELECT credential_id, public_key, alg, created_at FROM member_passkeys WHERE credential_id = ?').bind(row.credential_id).first();
   const { context } = await signingContext({ ...row, request_id: row.id });
+  const who = await env.DB.prepare('SELECT name FROM members WHERE slug = ?').bind(row.subject).first();
   return json({
-    request_id: row.id, subject: row.subject, client: row.client, instance: row.instance,
+    request_id: row.id, subject: row.subject, subject_name: who?.name ?? null, client: row.client, instance: row.instance,
     digest: row.digest, nonce: row.nonce, summary_hash: row.summary_hash, summary: JSON.parse(row.summary_json),
     format: 'pi-sign/1', context,
     credential: { id: key.credential_id, public_key: JSON.parse(key.public_key), alg: key.alg, created_at: key.created_at },
@@ -240,12 +241,12 @@ async function redeemResult(client, request, env) {
 }
 
 async function personPasskeys(slug, env) {
-  const m = await env.DB.prepare('SELECT slug FROM members WHERE slug = ?').bind(slug).first();
+  const m = await env.DB.prepare('SELECT slug, name FROM members WHERE slug = ?').bind(slug).first();
   if (!m) return notFound();
   const { results } = await env.DB.prepare(
     'SELECT credential_id, public_key, alg, created_at, revoked_at FROM member_passkeys WHERE member_slug = ? ORDER BY id'
   ).bind(slug).all();
-  return json({ subject: slug, passkeys: results.map(r => ({
+  return json({ subject: slug, subject_name: m.name, passkeys: results.map(r => ({
     id: r.credential_id, public_key: JSON.parse(r.public_key), alg: r.alg, created_at: r.created_at, revoked_at: r.revoked_at,
   })) });
 }

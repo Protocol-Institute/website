@@ -237,6 +237,7 @@ test('full flow: sign, redirect, redeem once, and the proof verifies independent
   assert.equal(red.status, 200);
   const p = red.data;
   assert.equal(p.subject, 'bdfx-test-ann'); assert.equal(p.digest, DIGEST);
+  assert.equal(p.subject_name, 'Ann');
   // What BDFX does: rebuild the context from the fields, compare, and verify the assertion.
   const expected = await signingContext({ client: 'bdfx', digest: DIGEST, instance: 'pi', nonce: p.nonce, request_id: req.data.request_id,
     subject: 'bdfx-test-ann', summary_hash: await sha256hex(canonicalJson(SUMMARY)) });
@@ -340,6 +341,7 @@ test('passkey list for apps includes revoked keys and needs a secret', async () 
   assert.equal((await call('GET', '/api/people/bdfx-test-ann/passkeys')).status, 401);
   const r = await call('GET', '/api/people/bdfx-test-ann/passkeys', { bearer: HOST_SECRET });
   assert.equal(r.status, 200);
+  assert.equal(r.data.subject_name, 'Ann');
   assert.equal(r.data.passkeys.length, 1);
   assert.ok(r.data.passkeys[0].revoked_at);
   assert.equal(r.data.passkeys[0].public_key.crv, 'P-256');

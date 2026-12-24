@@ -260,7 +260,7 @@ The planned budget is for planning. Available balances and financial records
 come from BDFX.
 
 The Host API project response includes only `ref` (`pi-project:<id>`, stable across
-slug changes), `slug`, `title`, `ownerIds` (the current PI project lead, if present),
+slug changes), `slug`, `title`, `ownerIds` (the current PI project lead, if present), `owners` (the same people as `{id, name}`),
 and `enrollment: { status, fundRef }`. It excludes review notes and budget details.
 PI project-team membership does not grant BDFX fund permissions. The route uses
 app authorization and does not require an Institute browser session.
@@ -316,8 +316,8 @@ the custom domain is created with its DNS record on first deploy.
 |---|---|---|
 | `POST /api/signing-requests` | `BDFX_SIGNING_SECRET` | Create a request: `{subject, instance, digest, summary, return_url, expires_in}` -> `201 {request_id, sign_url}` |
 | `GET /sign?r=<request_id>` | member session | Review page; the member signs with a passkey |
-| `POST /api/signing-results/redeem` | `BDFX_SIGNING_SECRET` | Redeem the one-time `result` -> the proof |
-| `GET /api/people/<slug>/passkeys` | `BDFX_SIGNING_SECRET` or `HOST_API_SECRET` | Every passkey, revoked ones included, with public keys |
+| `POST /api/signing-results/redeem` | `BDFX_SIGNING_SECRET` | Redeem the one-time `result` -> the proof, with `subject_name` (the member's full name) |
+| `GET /api/people/<slug>/passkeys` | `BDFX_SIGNING_SECRET` or `HOST_API_SECRET` | `{subject, subject_name, passkeys}`: every passkey, revoked ones included, with public keys |
 
 - The client is fixed by the secret, never by the body; only BDFX holds `BDFX_SIGNING_SECRET`.
 - `return_url` must start with `https://bdfx.protocol-institute.org/` or
@@ -345,7 +345,9 @@ Implemented in `functions/_shared/signing.js`. Changing it means a new version, 
 redeem response carries `context` (the exact text), the fields it was built from, the credential
 (`id`, JWK `public_key`, `alg`, `created_at`), the assertion (`authenticator_data`,
 `client_data_json`, `signature`: base64url, signature in DER), `rp_id`, `origin` and `verified_at`.
-The client recomputes the context and verifies the assertion itself.
+The client recomputes the context and verifies the assertion itself. `subject_name` (the member's
+full name) is for display only and is not part of the signed context; `subject` (the slug) is the
+stable id.
 
 ## Known limitations and future improvements
 
