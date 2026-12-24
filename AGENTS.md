@@ -133,7 +133,9 @@ license/            /license — CC+ license for SoP23 outputs (body is static/l
                     cogergo/ moved out Session 58 to its own repo (../cogergo, Protocol-Institute/cogergo, Pages project cogergo-site);
                     _redirects 301s /cogergo/* to cogergo.protocol-institute.org. Its tables still live in pi-members (migration 012)
 members/            /members — member directory (D1-backed, PIN auth). Filters: All · Team (team_core) · Partners (member_roles 'partner') ·
-                    Managers (tier team, not core) · Research Leads (tier community_lead) · Researchers (tag_sig, self-reported) + More
+                    Managers (tier team, not core) · Research Leads (rule in functions/_shared/research-leads.js: tier community_lead
+                    = admin-declared, OR hosts an active research group, OR leads an approved Research Roadmap project; titles
+                    default to "Research Group Host" / "Roadmap PI"; RG-tagged projects deliberately don't count — tags are unmoderated) · Researchers (tag_sig, self-reported) + More
                     (Consultants, cohorts). **Session 74 (migration 069):** Team members are the admins (is_admin); "Admin" is the permission, "Team" the label. The admin PATCH keeps team_core equal to is_admin.
                     The site declares every member role and right; BDFX reads `admin` and `role:partner` from the Host API as truth.
                     Filter key `extended_team` predates the Managers rename and is kept for old links and blurb keys. Team/Managers views

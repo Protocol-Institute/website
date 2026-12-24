@@ -3,6 +3,7 @@
 // Returns members with is_public=1, never includes email field
 
 import { VALID_TAGS, TAG_ALIASES } from '../_shared/tags.js';
+import { researchLeadSql, researchLeadTitleSql } from '../_shared/research-leads.js';
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
@@ -22,7 +23,9 @@ export async function onRequestGet({ request, env }) {
            tag_datus_nusas, tag_khlongs_subaks, tag_town_hall,
            tag_sig, tag_protocol_kit, tag_protocolized_writer,
            consulting_expertise, consulting_contact, consulting_portfolio,
-           EXISTS (SELECT 1 FROM member_roles r WHERE r.member_slug = members.slug AND r.role = 'partner') AS is_partner
+           EXISTS (SELECT 1 FROM member_roles r WHERE r.member_slug = members.slug AND r.role = 'partner') AS is_partner,
+           ${researchLeadSql('members.slug')} AS is_research_lead,
+           ${researchLeadTitleSql('members.slug')} AS research_lead_title
     FROM members
     WHERE is_public = 1
   `;
@@ -33,7 +36,7 @@ export async function onRequestGet({ request, env }) {
   } else if (tagParam === 'partner') {
     query += ` AND EXISTS (SELECT 1 FROM member_roles r WHERE r.member_slug = members.slug AND r.role = 'partner')`;
   } else if (tagParam === 'community_lead') {
-    query += ` AND tier = 'community_lead'`;
+    query += ` AND ${researchLeadSql('members.slug')}`;
   } else if (tagParam === 'consultant') {
     query += ` AND is_consultant = 1`;
   } else if (tagParam) {
