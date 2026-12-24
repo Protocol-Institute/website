@@ -241,8 +241,8 @@ The website declares every member role and right, and BDFX treats it as the sour
 truth (migration 069, Session 74). The groups endpoint lists `role:partner` and
 `role:bdfx-contributor` even with an empty roster. `role:partner` is the PI **Partners**
 role, shown in the member directory, and it is BDFX's partner set. The host `admin` group
-(`is_admin`, shown as **Admin** in the directory, with `team_core` kept equal) is BDFX's
-admins, who are ex officio partners. The session and person endpoints return each role
+(`is_admin`) is BDFX's admins, who are ex officio partners. In the directory these are the
+**Team** (`team_core`, kept equal to `is_admin`): Team is the label, admin the authority. The session and person endpoints return each role
 only for members explicitly assigned it in `member_roles`. PI admins manage roles using
 the existing role-assignment process. BDFX decides what the groups permit. A PI
 contributor classification does not grant eligibility to claim from a specific
