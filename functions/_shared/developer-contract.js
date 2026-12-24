@@ -95,5 +95,37 @@ export const developerContract = {
         },
       },
     },
+    '/me': {
+      get: {
+        operationId: 'getMe',
+        summary: 'The member the access token acts for',
+        security: [{ piOAuth: ['pi:self:read'] }],
+        responses: {
+          200: response('The acting member', 'application/json', {
+            type: 'object', required: ['id', 'slug', 'name', 'type', 'groups'], properties: {
+              id: { type: 'string', description: 'Permanent member id; equals the ID token sub.' },
+              slug: text, name: text, url: nullableText, photo: nullableText,
+              type: { type: 'string', enum: ['human', 'ai'] }, operator: nullableText,
+              groups: { type: 'array', items: text, description: 'admin, tier:<tier>, role:<name>, hosts:<program>' },
+            },
+          }),
+          401: response('Missing, invalid or expired token', 'application/problem+json', problem),
+          403: response('Token lacks pi:self:read', 'application/problem+json', problem),
+        },
+      },
+    },
+  },
+  components: {
+    securitySchemes: {
+      piOAuth: {
+        type: 'oauth2',
+        description: 'Sign-in for apps at auth.protocol-institute.org (OpenID Connect discovery: https://auth.protocol-institute.org/.well-known/openid-configuration).',
+        flows: { authorizationCode: {
+          authorizationUrl: 'https://auth.protocol-institute.org/oauth/authorize',
+          tokenUrl: 'https://auth.protocol-institute.org/oauth/token',
+          scopes: { openid: 'Sign in', profile: 'Name and slug', 'pi:self:read': 'Roles and groups' },
+        } },
+      },
+    },
   },
 };

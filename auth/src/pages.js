@@ -1,7 +1,7 @@
 // Pages for auth.protocol-institute.org. Plain HTML shells; all dynamic text is set with
 // textContent by the scripts below (CSP: script-src 'self', no inline script).
 // Bump ASSET_V when the scripts or CSS change: they are cached for 5 minutes.
-const ASSET_V = '2';
+const ASSET_V = '3';
 
 function shell(env, title, main, script) {
   const site = env.SITE_ORIGIN;
@@ -21,7 +21,7 @@ function shell(env, title, main, script) {
     <header class="top"><a href="${site}/"><img src="${site}/assets/logo-static.png" alt=""> The Protocol Institute</a></header>
     <main>${main}</main>
   </div>
-  <script src="${script}?v=${ASSET_V}"></script>
+  ${script ? `<script src="${script}?v=${ASSET_V}"></script>` : ''}
 </body>
 </html>`;
 }
@@ -40,6 +40,11 @@ export function managePage(env) {
           <input id="label" maxlength="80" placeholder="e.g. Laptop, Phone, 1Password">
           <button type="submit" id="add">Add passkey</button>
         </form>
+        <section class="apps" id="apps-section" hidden>
+          <h2>Connected apps</h2>
+          <p class="meta">Apps you have let sign you in with your Protocol Institute account. Disconnecting one ends its access.</p>
+          <ul class="keys" id="apps"></ul>
+        </section>
         <p class="continue" id="continue" hidden><a class="button" id="continue-link" href="#">Continue →</a></p>
         <p class="back"><a id="profile-link" href="${env.SITE_ORIGIN}/members/edit">Back to your profile</a></p>
       </section>
@@ -165,6 +170,25 @@ $('add-form').addEventListener('submit', async (e) => {
     status(err.name === 'NotAllowedError' ? 'Cancelled.' : (err.name === 'InvalidStateError' ? 'This device already has a passkey here.' : err.message), true);
   } finally { btn.disabled = false; }
 });
+async function loadApps() {
+  const r = await api('/api/me/apps');
+  if (!r.ok) return;
+  const ul = $('apps'); ul.textContent = '';
+  for (const app of r.data.apps) {
+    const li = document.createElement('li');
+    const name = document.createElement('strong'); name.textContent = app.name;
+    const what = document.createElement('span'); what.className = 'meta';
+    what.textContent = ' ' + app.scopes.map(s => s.description).join('; ') + '. Connected ' + new Date(app.granted_at).toLocaleDateString() + '.';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary'; b.textContent = 'Disconnect';
+    b.addEventListener('click', async () => {
+      const x = await api('/api/me/apps/' + encodeURIComponent(app.id) + '/revoke', { method: 'POST', body: '{}' });
+      status(x.ok ? app.name + ' disconnected.' : (x.data.error || 'Could not disconnect.'), !x.ok); loadApps();
+    });
+    li.append(name, what, b); ul.append(li);
+  }
+  $('apps-section').hidden = !r.data.apps.length;
+}
+loadApps();
 load();
 `;
 
@@ -231,6 +255,57 @@ $('cancel').addEventListener('click', async () => {
   const r = await api('/api/sign/' + rid + '/cancel', { method: 'POST', body: '{}' });
   if (r.data.redirect) go(r.data.redirect); else status(r.data.error || 'Could not cancel.', true);
 });
+load();
+`;
+
+export function consentPage(env) {
+  return shell(env, 'Sign in to an app', `
+      <h1>Sign in with the Protocol Institute</h1>
+      <p class="status" id="status" role="status"></p>
+      <section id="request" hidden>
+        <p class="lede"><strong id="client"></strong> wants to sign you in with your Protocol Institute account.</p>
+        <p class="who">Signed in as <strong id="who"></strong></p>
+        <div class="summary">
+          <h2>It will be able to</h2>
+          <ul id="scopes"></ul>
+        </div>
+        <p class="meta">You will return to <span id="origin"></span>. You can disconnect the app later from your
+          <a href="/">passkeys and apps page</a>.</p>
+        <div class="actions">
+          <button type="button" id="allow">Allow</button>
+          <button type="button" id="deny" class="secondary">Cancel</button>
+        </div>
+      </section>`, '/consent.js');
+}
+
+export function errorPage(env, message) {
+  return shell(env, 'Sign-in problem', `
+      <h1>This sign-in can't continue</h1>
+      <p class="status error">${message.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])}</p>
+      <p><a href="${env.SITE_ORIGIN}/">Go to the Protocol Institute</a></p>`, null);
+}
+
+export const CONSENT_JS = COMMON_JS + `
+const rid = new URLSearchParams(location.search).get('r') || '';
+async function load() {
+  if (!/^[A-Za-z0-9_-]+$/.test(rid)) { status('This link is not a valid sign-in request.', true); return; }
+  const r = await api('/api/oauth/requests/' + rid);
+  if (r.status === 401) { location.href = document.body.dataset.site + '/members/join?return=' + encodeURIComponent(location.href); return; }
+  if (!r.ok) { status(r.data.error || 'This sign-in request cannot be used.', true); return; }
+  $('client').textContent = r.data.client.name;
+  $('who').textContent = r.data.member.name;
+  $('origin').textContent = r.data.redirect_origin;
+  for (const s of r.data.scopes) { const li = document.createElement('li'); li.textContent = s.description; $('scopes').append(li); }
+  $('request').hidden = false;
+}
+async function decide(decision) {
+  $('allow').disabled = $('deny').disabled = true;
+  const r = await api('/api/oauth/requests/' + rid, { method: 'POST', body: JSON.stringify({ decision }) });
+  if (r.ok && r.data.redirect) { status(decision === 'allow' ? 'Signing you in…' : 'Returning to the app…'); location.href = r.data.redirect; return; }
+  status(r.data.error || 'Something went wrong.', true);
+}
+$('allow').addEventListener('click', () => decide('allow'));
+$('deny').addEventListener('click', () => decide('deny'));
 load();
 `;
 

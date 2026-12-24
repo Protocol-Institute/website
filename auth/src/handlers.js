@@ -16,6 +16,7 @@
 //   POST /api/signing-requests          BDFX_SIGNING_SECRET
 //   POST /api/signing-results/redeem    BDFX_SIGNING_SECRET
 //   GET  /api/people/<slug>/passkeys    BDFX_SIGNING_SECRET or HOST_API_SECRET
+// OpenID Connect provider (sign-in for apps): routes listed in ./oidc.js.
 
 import { getSession } from '../../functions/_shared/session.js';
 import {
@@ -27,7 +28,8 @@ import { findMember, UID_PATTERN } from '../../functions/_shared/member-ids.js';
 // The signed subject: the slug in pi-sign/1, the permanent uid in pi-sign/2.
 const signedSubject = row => (row.format === 'pi-sign/2' ? row.subject_uid : row.subject);
 const contextFor = row => signingContextFor(row.format || SIGN_FORMAT, { ...row, request_id: row.id, subject: signedSubject(row) });
-import { managePage, signPage, MANAGE_JS, SIGN_JS, AUTH_CSS } from './pages.js';
+import { managePage, signPage, consentPage, errorPage, MANAGE_JS, SIGN_JS, CONSENT_JS, AUTH_CSS } from './pages.js';
+import * as oidc from './oidc.js';
 
 const REQUEST_TTL_MAX = 600, REQUEST_TTL_MIN = 60, RESULT_TTL = 120, REG_TTL = 300;
 const MAX_ACTIVE_PASSKEYS = 10, MAX_PENDING_REQUESTS = 20;
@@ -360,6 +362,16 @@ export async function handle(request, env) {
   if (method === 'GET' && path === '/sign.js') return asset(SIGN_JS, 'text/javascript; charset=utf-8');
   if (method === 'GET' && path === '/') return html(managePage(env), env);
   if (method === 'GET' && path === '/sign') return html(signPage(env), env);
+  if (method === 'GET' && path === '/consent.js') return asset(CONSENT_JS, 'text/javascript; charset=utf-8');
+  if (method === 'GET' && path === '/consent') return html(consentPage(env), env);
+
+  // OpenID Connect provider
+  if (method === 'GET' && (path === '/.well-known/openid-configuration' || path === '/.well-known/oauth-authorization-server')) return oidc.discovery(env);
+  if (method === 'GET' && path === '/.well-known/jwks.json') return oidc.jwks(env);
+  if (method === 'GET' && path === '/oauth/authorize') return oidc.authorize(request, env, msg => html(errorPage(env, msg), env));
+  if (method === 'POST' && path === '/oauth/token') return oidc.token(request, env);
+  if ((method === 'GET' || method === 'POST') && path === '/oauth/userinfo') return oidc.userinfo(request, env);
+  if (method === 'POST' && path === '/oauth/revoke') return oidc.revokeToken(request, env);
 
   if (path === '/api/signing-requests' && method === 'POST') {
     const client = await signingClient(request, env);
@@ -386,7 +398,7 @@ export async function handle(request, env) {
     return new Response(res.body, { status: res.status, headers });
   }
 
-  if (path.startsWith('/api/me/') || path.startsWith('/api/sign/')) {
+  if (path.startsWith('/api/me/') || path.startsWith('/api/sign/') || path.startsWith('/api/oauth/')) {
     if (method !== 'GET' && !sameOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     const member = await sessionMember(request, env);
     if (!member) return json({ error: 'Not signed in', code: 'signin' }, 401);
@@ -399,6 +411,12 @@ export async function handle(request, env) {
       if (method === 'POST') return submitSignature(m[1], member, request, env);
     }
     if ((m = path.match(/^\/api\/sign\/([A-Za-z0-9_-]+)\/cancel$/)) && method === 'POST') return cancelSigning(m[1], member, env);
+    if ((m = path.match(/^\/api\/oauth\/requests\/([A-Za-z0-9_-]+)$/))) {
+      if (method === 'GET') return oidc.consentInfo(env, m[1], member);
+      if (method === 'POST') return oidc.consentDecision(env, m[1], member, request);
+    }
+    if (path === '/api/me/apps' && method === 'GET') return oidc.listApps(env, member);
+    if ((m = path.match(/^\/api\/me\/apps\/([a-z0-9-]+)\/revoke$/)) && method === 'POST') return oidc.revokeApp(env, member, m[1]);
   }
   return notFound();
 }

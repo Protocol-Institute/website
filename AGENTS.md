@@ -219,7 +219,8 @@ js/
                       (programs.description), #sig-byline (programs.byline), #sig-about-link, #sig-website, #sig-resources
                       (links + tagged projects) and a host-only edit link. The HTML holds fallbacks only — never hand-edit those
                       blocks; c3po's patcher rewrites only the Meeting Archive section
-auth/               **Separate Worker `pi-auth` at auth.protocol-institute.org** (Session 74): PI passkeys and the hosted signing
+auth/               **Separate Worker `pi-auth` at auth.protocol-institute.org** (Session 74): PI's OpenID Connect provider (sign-in for apps,
+                    auth/src/oidc.js, migration 076, scripts/oauth/*, tests/oidc.test.mjs; docs/authentication.md "Sign-in for apps"), PI passkeys and the hosted signing
                     ceremony for BDFX (the WebAuthn RP ID, permanent). Deploys with `npx wrangler deploy` from auth/, NOT on push;
                     custom domain attached by wrangler. Uses pi-members D1 and the shared pi_session cookie. Secrets BDFX_SIGNING_SECRET,
                     HOST_API_SECRET. Shared code: functions/_shared/webauthn.js (verifier, no deps) and signing.js (format pi-sign/1 —

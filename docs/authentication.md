@@ -371,6 +371,73 @@ survives a slug rename mid-ceremony; a `pi-sign/1` request's subject follows the
 context no longer matches what the client sent. New passkeys carry the uid as their WebAuthn user
 handle (older ones carry the slug; nothing reads it).
 
+## Sign-in for apps (OpenID Connect)
+
+PI's own minimal OpenID Connect provider runs in the `pi-auth` Worker at
+`https://auth.protocol-institute.org` (migration 076, code in `auth/src/oidc.js`, token checks in
+`functions/_shared/oauth.js`). It was chosen over a library for the pilot: no dependencies,
+members' permanent ids as `sub`, and the site's own sign-in.
+
+**Pilot scope:**
+
+- **Clients:** confidential clients registered by hand with `scripts/oauth/register-client.mjs`.
+  Use exact redirect URIs and `client_secret_basic` or `client_secret_post`.
+- **Flow:** authorization code only, with PKCE `S256` and a `nonce` required and
+  `response_mode=query`. The authorization response carries `iss` (RFC 9207).
+- **Sign-in:** members sign in with the site's email code. The shared `pi_session` cookie
+  reaches `auth.`, and members without a session are sent to `/members/join?return=…`.
+- **Consent:** asked once per app and set of scopes. `prompt=consent` asks again; `prompt=none`
+  returns `login_required` or `consent_required`.
+- **ID tokens:** ES256, 5 minutes, claims `iss sub aud azp iat exp nonce`. With the `profile` scope
+  they add `name` and `preferred_username` (the slug). `sub` is `members.uid`.
+- **Access tokens:** opaque, 10 minutes, stored hashed. There are no refresh tokens.
+
+**Scopes:** `openid`, `profile`, and `pi:self:read` (the member's groups at `GET /api/v1/me`).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /.well-known/openid-configuration` | Discovery (also at `/.well-known/oauth-authorization-server`) |
+| `GET /.well-known/jwks.json` | Public signing keys |
+| `GET /oauth/authorize` | Start sign-in. An unknown client or unregistered redirect URI gets an error page, never a redirect |
+| `GET /consent?r=` | Consent page. Its decision is a same-origin `POST /api/oauth/requests/<id>` |
+| `POST /oauth/token` | Exchange a code (single use: a second use revokes the tokens the first produced) |
+| `GET /oauth/userinfo` | Claims for an access token |
+| `POST /oauth/revoke` | RFC 7009 token revocation |
+| `GET /api/me/apps`, `POST /api/me/apps/<id>/revoke` | Members' connected apps, listed on the passkeys page. Disconnecting revokes consent and tokens |
+
+On the website, `GET /api/v1/me` takes a bearer access token with `pi:self:read` and returns
+`{ id (uid), slug, name, url, photo, type, operator, groups }`. Errors are `problem+json` with an
+RFC 6750 `WWW-Authenticate` challenge. A token stops working at once when it is revoked, its
+member disconnects the app, or its client is disabled (`oauth_clients.disabled_at`).
+
+**Operating it.**
+
+- **Signing keys:** the secret `OIDC_SIGNING_KEYS` holds private JWKs, newest first.
+  `node scripts/oauth/signing-key.mjs new|rotate|retire` keeps it in the PI key store and prints
+  the `wrangler secret put` command. To rotate, run `rotate`, deploy, wait at least a day for
+  caches, then `retire`. Without a key, the token endpoint and JWKS return 503.
+- **Registering a client:** `node scripts/oauth/register-client.mjs <id> "<Name>" <uris>
+  "<scopes>" "<owner>"` stores the secret in the key store (never printed) and writes the SQL to
+  run. Record it in `../admin/keys.md`.
+- **Disabling a client:**
+  `UPDATE oauth_clients SET disabled_at = datetime('now') WHERE client_id = …`.
+- **Tests:** `node --test tests/oidc.test.mjs`. Local `wrangler dev` strips the port from
+  `Origin`, so same-origin POSTs fail there. Use the tests for those.
+
+**Where this design gets fragile.** It is fine for a few Institute-owned, hand-registered
+confidential clients. Move to a library or managed provider before adding any of these:
+
+- refresh tokens (rotation, reuse detection, revoking token families);
+- public clients (browser-only, mobile, CLI) or device flow;
+- self-service or dynamic client registration;
+- logout propagation, `max_age`/`acr` step-up, PAR or DPoP.
+
+Also make every one-time code and revocation read the primary if D1 read replicas are ever
+turned on. A move is invisible to apps if the issuer URL and `sub` (the uid) stay the same.
+
+Before production clients: run the OpenID Foundation conformance suite (Basic OP and config
+profiles), set the rotation schedule, and decide log retention for the `oauth_*` tables.
+
 ## Known limitations and future improvements
 
 **Rate limiting** — `send-pin` has no rate limit. A malicious actor could spam
