@@ -17,7 +17,7 @@ Developer API, authentication, and sign-in are the main track. BDFX is the first
 
 Codex and Claude Code share the work flexibly. Either can pick up a workstream. Use the shared plan, status, and devlog for handoffs, and check the worktree before editing around changes from another session.
 
-The shared-secret Host API is deployed with migration 067 and its production secret provisioned for the dedicated BDFX login staging Worker. PR #27 adds BDFX project enrollment groundwork. Migration 068 awaits staging and review. The project editor, member profile editor, and admin console contain disabled beta previews for BDFX enrollment, classifications, passkeys, and app access.
+The shared-secret Host API is deployed with migration 067 and its production secret provisioned for the dedicated BDFX login staging Worker. PR #27 adds BDFX project enrollment groundwork; migration 068 (project_bdfx_enrollments) is applied to production (Session 74), so `/api/host/projects` answers. Enrollment rows are written by hand until the editor UI exists. The project editor, member profile editor, and admin console contain disabled beta previews for BDFX enrollment, classifications, passkeys, and app access.
 
 ## What this is
 
