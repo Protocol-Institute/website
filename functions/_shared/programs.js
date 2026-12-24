@@ -5,6 +5,8 @@
 // pinned to one edition. Approved affiliations are public; pending ones are
 // visible only to the project's lead, an admin, or a host of that program.
 
+import { researchLeadSql } from './research-leads.js';
+
 // Where a program's page lives: its own page if it has one, otherwise the
 // generic renderer.
 export function programHref(slug, pageUrl) {
@@ -161,7 +163,9 @@ export async function syncAffiliations(env, projectId, rows, actor, approvable) 
 
 export async function memberForSession(env, email) {
   if (!email) return null;
-  return env.DB.prepare('SELECT slug, name, is_admin, is_team, tier, tag_sig FROM members WHERE email = ?').bind(email).first();
+  return env.DB.prepare(
+    `SELECT slug, name, is_admin, is_team, tier, tag_sig, ${researchLeadSql('members.slug')} AS is_research_lead FROM members WHERE email = ?`
+  ).bind(email).first();
 }
 
 export async function canEditProgram(env, member, programSlug) {

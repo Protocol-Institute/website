@@ -56,15 +56,20 @@ var FOOTER_HTML =
   if (header) {
     header.innerHTML = NAV_HTML;
 
-    // Set ?return= on all /members/join links (nav + mobile + in-page gates)
+    // Set ?return= on all /members/join links (nav + mobile + in-page gates), so sign-in comes back here.
     var memberLink = document.getElementById('nav-member-link');
     if (window.location.pathname.indexOf('/members/join') !== 0) {
-      var returnHref = '/members/join?return=' + encodeURIComponent(window.location.pathname + window.location.search);
+      var returnHref = function () {
+        return '/members/join?return=' + encodeURIComponent(window.location.pathname + window.location.search);
+      };
       document.querySelectorAll('a[href^="/members/join"]').forEach(function (a) {
-        if (a.getAttribute('href').indexOf('return=') === -1) {
-          a.href = returnHref;
-        }
+        if (a.getAttribute('href').indexOf('return=') === -1) a.href = returnHref();
       });
+      // Links drawn later (comment forms, gates rendered after a fetch) are fixed up when clicked.
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('a[href^="/members/join"]');
+        if (a && a.getAttribute('href').indexOf('return=') === -1) a.href = returnHref();
+      }, true);
     }
 
     function doLogout() {

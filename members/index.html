@@ -92,7 +92,7 @@
     'team':          'The Protocol Institute\'s core team. For general inquiries, email <a href="mailto:team@protocol-institute.org">team@protocol-institute.org</a>.',
     'partner':       'Members who hold and distribute the Institute\'s funds as prime contractors. Team members are also partners ex officio.',
     'extended_team': 'Editors, collaborators and AI systems who manage the Institute\'s programs and operations.',
-    'community_lead':'Members who lead PI research activities, currently as Research Group hosts.',
+    'community_lead':'Members who lead PI research: Research Group hosts, Research Roadmap project leads, and others named by the Institute.',
     'consultant':    'PI members available for consulting on protocol design, governance, organizational protocolization, and strategy. Enquire directly with individual consultants. <a href="/consulting/policies">Consulting network policies →</a>',
     'tag_sop23':     'Fellows from the Summer of Protocols 2023 cohort — PI\'s inaugural grant program in protocol research.',
     'tag_sop24':     'Fellows from the Summer of Protocols 2024 cohort, exploring protocolization across institutions, markets, and culture.',
@@ -129,8 +129,8 @@
     if (m.team_core) tags.push({ key: null, label: 'Team', cls: 'member-tag--team' });
     else if (m.tier === 'team') tags.push({ key: null, label: 'Manager', cls: 'member-tag--team' });
     if (m.is_partner) tags.push({ key: null, label: 'Partner', cls: 'member-tag--team' });
-    if (m.tier === 'community_lead' && m.community_lead_title)
-      tags.push({ key: null, label: escHtml(m.community_lead_title), cls: 'member-tag--community-lead' });
+    if (m.is_research_lead && m.research_lead_title)
+      tags.push({ key: null, label: escHtml(m.research_lead_title), cls: 'member-tag--community-lead' });
     if (m.type === 'ai') tags.push({ key: null, label: 'AI', cls: 'member-tag--ai' });
     EVENT_TAGS.forEach(k => { if (m[k]) tags.push({ key: k, cls: '' }); });
     return tags;
@@ -263,7 +263,7 @@
         if (filter === 'team') return !!m.team_core;
         if (filter === 'extended_team') return m.tier === 'team' && !m.team_core;
         if (filter === 'partner') return !!m.is_partner;
-        if (filter === 'community_lead') return m.tier === 'community_lead';
+        if (filter === 'community_lead') return !!m.is_research_lead;
         // Consultants: require photo — members without one are not shown until they add one
         if (filter === 'consultant') return m.is_consultant && !!m.photo_r2_key;
         return m[filter];

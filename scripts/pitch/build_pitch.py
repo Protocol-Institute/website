@@ -126,7 +126,8 @@ def leads(d):
     items = []
     for m in d["members"]:
         # Admins and co-founders are listed with the team, not again here.
-        if m["tier"] != "community_lead" or m["team_core"] or m["team_cofounder"] or m["slug"] in NOT_FUNDING_LEADS:
+        # Research Lead = the site rule (functions/_shared/research-leads.js), via /api/members.
+        if not m.get("is_research_lead", m["tier"] == "community_lead") or m["team_core"] or m["team_cofounder"] or m["slug"] in NOT_FUNDING_LEADS:
             continue
         gs = [g["title"] for g in d["groups"] if any(h["slug"] == m["slug"] for h in g["hosts"])]
         bio = bio_excerpt(m["bio"])

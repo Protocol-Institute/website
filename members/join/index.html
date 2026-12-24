@@ -177,7 +177,8 @@
         <p style="font-size:1.05rem;color:#1A5A3A;margin-bottom:1rem;">Your application has been approved.</p>
         <p style="color:#5A5A5A;margin-bottom:1rem;">You're now logged in and can view members-only parts of the site. You can edit your profile further and add a profile picture under <strong>Edit Profile</strong> — accessible from the profile menu in the navigation.</p>
 
-        <p style="margin-top:1.25rem;"><a href="/members">View the member directory →</a></p>
+        <p style="margin-top:1.25rem;"><a id="approved-continue" class="form-btn" href="/members/dashboard/">Continue to your dashboard →</a></p>
+        <p style="margin-top:0.75rem;"><a href="/members">View the member directory →</a></p>
       </div>
 
     </div>
@@ -194,13 +195,19 @@
 PIMdEditor.attach(document.getElementById('bio-input'));
 </script>
 <script>
-    // Where to go after sign-in: a path on this site, or the passkey pages on auth.protocol-institute.org.
+    // Where to go after sign-in: a path on this site, or a page on one of the Institute's apps
+    // (they share the session cookie). Anything else, or nothing, goes to the member dashboard.
+    const RETURN_ORIGINS = [
+      'https://auth.protocol-institute.org',
+      'https://bdfx.protocol-institute.org',
+      'https://bdfx-login-staging.protocol-institute.org',
+    ];
     function safeReturn(returnTo) {
-      if (returnTo && returnTo.startsWith('/') && returnTo.indexOf('//') !== 0) return returnTo;
+      if (returnTo && returnTo.startsWith('/') && returnTo.indexOf('//') !== 0 && returnTo.indexOf('/\\') !== 0) return returnTo;
       try {
-        if (returnTo && new URL(returnTo).origin === 'https://auth.protocol-institute.org') return returnTo;
+        if (returnTo && RETURN_ORIGINS.includes(new URL(returnTo).origin)) return returnTo;
       } catch {}
-      return '/members';
+      return '/members/dashboard/';
     }
 
 (function () {
@@ -235,6 +242,15 @@ PIMdEditor.attach(document.getElementById('bio-input'));
   function showApproved() {
     hideFlow();
     document.getElementById('step-approved').style.display = '';
+    // Continue to where they started (e.g. the prospectus or a BDFX signing request), else the dashboard.
+    const returnTo = new URLSearchParams(window.location.search).get('return');
+    const dest = safeReturn(returnTo);
+    const link = document.getElementById('approved-continue');
+    link.href = dest;
+    if (returnTo && dest !== '/members/dashboard/') {
+      link.textContent = 'Continue where you left off →';
+      setTimeout(function () { window.location.href = dest; }, 2500);
+    }
   }
 
   // On load: check for an existing session
