@@ -23,7 +23,8 @@ const problem = {
 
 const text = { type: 'string' };
 const publicPerson = {
-  type: 'object', required: ['slug', 'name'], properties: { slug: text, name: text },
+  type: 'object', required: ['id', 'slug', 'name'],
+  properties: { id: { type: 'string', description: 'Permanent member id (pim_…).' }, slug: text, name: text },
 };
 const people = { type: 'array', items: publicPerson };
 

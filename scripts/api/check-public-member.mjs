@@ -57,7 +57,7 @@ db.exec(`
 `);
 const getProject = () => project({ env, params: { slug: 'study' } });
 const getProgram = () => program({ env, params: { slug: 'group' } });
-const person = { slug: 'public', name: 'Ada' };
+const person = { id: 'pim_00000000000000000001', slug: 'public', name: 'Ada' };
 assert.deepEqual(await (await getProject()).json(), {
   slug: 'study', title: 'Study', short_abstract: null, lead: null, team: [person],
 });
@@ -92,7 +92,9 @@ const lastPage = await (await list(projects, 'member=public&cursor=' + cursor)).
 assert.deepEqual(lastPage.items.map(p => p.slug), ['beta']);
 assert.equal(lastPage.items[0].lead, null);
 assert.equal(lastPage.next_cursor, null);
-for (const query of ['member=hidden', 'member=missing']) {
+// The member filter also takes the permanent id.
+assert.deepEqual((await (await list(projects, 'member=pim_00000000000000000001')).json()).items.map(p => p.slug), ['alpha', 'beta']);
+for (const query of ['member=hidden', 'member=missing', 'member=pim_00000000000000000002']) {
   assert.deepEqual(await (await list(projects, query)).json(), { items: [], next_cursor: null });
 }
 for (const query of ['limit=101', 'limit=0', 'edition=bad', 'cursor=bad', 'member=hidden&cursor=' + cursor]) {

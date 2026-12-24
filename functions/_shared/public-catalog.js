@@ -15,7 +15,8 @@ export async function catalogDetail({ env, params }, sql) {
   });
 }
 
-const memberMatch = `EXISTS (SELECT 1 FROM members m WHERE m.slug = ? AND m.is_public = 1
+// ?member= takes a slug or a permanent member id.
+const memberMatch = `EXISTS (SELECT 1 FROM members m WHERE ? IN (m.slug, m.uid) AND m.is_public = 1
   AND (p.lead_slug = m.slug OR EXISTS (SELECT 1 FROM project_team t
     WHERE t.project_id = p.id AND t.member_slug = m.slug AND t.status = 'approved')))`;
 
