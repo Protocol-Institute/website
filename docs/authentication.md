@@ -281,6 +281,65 @@ registered in `../admin/keys.md` and the PI `.env.keys` per the project key mana
 
 ---
 
+## Passkeys and action signing
+
+Served by a separate Worker, `pi-auth` (`auth/`), at **`auth.protocol-institute.org`**, the WebAuthn
+relying party (RP ID). **The RP ID is permanent**: passkeys are bound to it, so it never changes once
+production passkeys exist. Migration 073 adds the tables. Design and decisions:
+[passkey-signing-brief.md](passkey-signing-brief.md). Tests: `node --test tests/passkeys.test.mjs`.
+
+The Worker reads the same `pi_session` cookie as the site (scoped to `.protocol-institute.org`), so a
+signed-in member arrives signed in. It deploys with `npx wrangler deploy` from `auth/`, not on push;
+the custom domain is created with its DNS record on first deploy.
+
+### Passkeys
+
+- ES256 (P-256) only, user verification required, attestation `none`, discoverable credential
+  preferred. At most 10 active passkeys per member.
+- `member_passkeys` rows are never deleted. Revoking sets `revoked_at`; the public key stays so
+  signatures made before revocation can still be checked.
+- Member pages: `GET /` (add, list, revoke). The profile editor links there. Sign-in on the main site
+  returns to `auth.` when `/members/join?return=` names it.
+- Member-facing POSTs must carry `Origin: https://auth.protocol-institute.org`. Sibling subdomains
+  share the session cookie and count as same-site, so `SameSite=Lax` alone does not stop them.
+
+### Hosted signing ceremony
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /api/signing-requests` | `BDFX_SIGNING_SECRET` | Create a request: `{subject, instance, digest, summary, return_url, expires_in}` -> `201 {request_id, sign_url}` |
+| `GET /sign?r=<request_id>` | member session | Review page; the member signs with a passkey |
+| `POST /api/signing-results/redeem` | `BDFX_SIGNING_SECRET` | Redeem the one-time `result` -> the proof |
+| `GET /api/people/<slug>/passkeys` | `BDFX_SIGNING_SECRET` or `HOST_API_SECRET` | Every passkey, revoked ones included, with public keys |
+
+- The client is fixed by the secret, never by the body; only BDFX holds `BDFX_SIGNING_SECRET`.
+- `return_url` must start with `https://bdfx.protocol-institute.org/` or
+  `https://bdfx-login-staging.protocol-institute.org/` (`http://localhost:8787/` only when `DEV=1`).
+- `summary` is `{title, lines: [{label, value}]}`, strings only, shown verbatim (as text) to the member.
+- `expires_in` is 60-600 seconds (default and cap 600). At most 20 pending requests per member.
+- The request is consumed once. The page redirects to `return_url?result=<ref>` after a verified
+  signature, or `?error=cancelled|expired|denied`. `denied` means the wrong member is signed in, and
+  does not consume the request. A PIN session alone never satisfies a request.
+- The result reference is single-use, expires in 2 minutes, is stored hashed, and only the client that
+  created the request can redeem it.
+- Responses are `Cache-Control: private, no-store`, hold no email, and every authentication failure
+  returns the same 401 body. Pages send a strict CSP with `frame-ancestors 'none'`.
+
+### Signing context, format `pi-sign/1`
+
+```
+summary_hash = hex(SHA-256(canonical(summary)))
+context      = canonical({client, digest, instance, nonce, request_id, subject, summary_hash, v: "pi-sign/1"})
+challenge    = SHA-256(UTF-8(context))            -- base64url in clientDataJSON.challenge
+canonical(x) = JSON, object keys sorted at every level, no whitespace (summaries hold only strings)
+```
+
+Implemented in `functions/_shared/signing.js`. Changing it means a new version, never an edit. The
+redeem response carries `context` (the exact text), the fields it was built from, the credential
+(`id`, JWK `public_key`, `alg`, `created_at`), the assertion (`authenticator_data`,
+`client_data_json`, `signature`: base64url, signature in DER), `rp_id`, `origin` and `verified_at`.
+The client recomputes the context and verifies the assertion itself.
+
 ## Known limitations and future improvements
 
 **Rate limiting** — `send-pin` has no rate limit. A malicious actor could spam

@@ -40,3 +40,6 @@ symposium-2026-program.html
 
 # Institute overview: private text + local build output (this repo is public)
 /pitch-private/
+
+# Wrangler local secrets (auth Worker, Pages dev)
+.dev.vars
