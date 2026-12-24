@@ -2,13 +2,14 @@
 // GET               — list pending membership requests
 // GET ?view=all     — list all members (for admin editor)
 // POST              — approve, reject, or resend_welcome
-// PATCH             — update fields on an existing member record
+// PATCH             — update fields on an existing member record; `roles` grants/removes member roles
 // Protected by session cookie + is_admin flag
 
 import { EVENT_TAGS as TAG_COLUMNS } from '../../_shared/tags.js';
 import { sendWelcomeEmail } from '../../_shared/welcome.js';
 import { getSession } from '../../_shared/session.js';
 import { normalizeGithubUser } from '../../_shared/github-user.js';
+import { ASSIGNABLE_ROLES, contributorDefaultSql } from '../../_shared/member-roles.js';
 
 const EDITABLE_FIELDS = new Set([
   'email', 'name', 'bio', 'website', 'photo_r2_key', 'city', 'discord_handle', 'github_username',
@@ -55,7 +56,9 @@ export async function onRequestGet({ request, env }) {
               tier, community_lead_title, team_title,
               is_consultant, is_public, is_admin, is_team, welcome_sent,
               city, discord_handle, github_username, type,
-              ${TAG_COLUMNS.join(', ')}
+              ${TAG_COLUMNS.join(', ')},
+              (SELECT group_concat(role) FROM member_roles r WHERE r.member_slug = members.slug) AS roles,
+              ${contributorDefaultSql()} AS contributor_default
        FROM members ORDER BY name ASC`
     ).all();
     return Response.json({ members: results || [] });
@@ -77,9 +80,21 @@ export async function onRequestPatch({ request, env }) {
     return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const { slug, updates } = body;
-  if (!slug || !updates || typeof updates !== 'object') {
+  const { slug, roles } = body;
+  const updates = body.updates || {};
+  if (!slug || typeof updates !== 'object' || (roles != null && typeof roles !== 'object')) {
     return Response.json({ error: 'slug and updates required' }, { status: 400 });
+  }
+  // roles: { <role>: true|false } for the roles in ASSIGNABLE_ROLES; others are refused.
+  const roleStmts = [];
+  for (const [role, on] of Object.entries(roles || {})) {
+    if (!ASSIGNABLE_ROLES.has(role)) return Response.json({ error: `Unknown role: ${role}` }, { status: 400 });
+    roleStmts.push(on
+      ? env.DB.prepare('INSERT OR IGNORE INTO member_roles (member_slug, role) VALUES (?, ?)').bind(slug, role)
+      : env.DB.prepare('DELETE FROM member_roles WHERE member_slug = ? AND role = ?').bind(slug, role));
+  }
+  if (roleStmts.length && !await env.DB.prepare('SELECT 1 FROM members WHERE slug = ?').bind(slug).first()) {
+    return Response.json({ error: 'Member not found' }, { status: 404 });
   }
 
   if ('github_username' in updates) {
@@ -92,14 +107,16 @@ export async function onRequestPatch({ request, env }) {
   delete updates.team_core;
   if ('is_admin' in updates) updates.team_core = updates.is_admin ? 1 : 0;
   const safe = Object.entries(updates).filter(([k]) => EDITABLE_FIELDS.has(k) || k === 'team_core');
-  if (!safe.length) return Response.json({ error: 'No valid fields to update' }, { status: 400 });
+  if (!safe.length && !roleStmts.length) return Response.json({ error: 'No valid fields to update' }, { status: 400 });
 
-  const setClauses = safe.map(([k]) => `${k} = ?`).join(', ');
-  const values = safe.map(([, v]) => v);
-
-  await env.DB.prepare(
-    `UPDATE members SET ${setClauses}, updated_at = ? WHERE slug = ?`
-  ).bind(...values, new Date().toISOString(), slug).run();
+  const stmts = [...roleStmts];
+  if (safe.length) {
+    const setClauses = safe.map(([k]) => `${k} = ?`).join(', ');
+    stmts.unshift(env.DB.prepare(
+      `UPDATE members SET ${setClauses}, updated_at = ? WHERE slug = ?`
+    ).bind(...safe.map(([, v]) => v), new Date().toISOString(), slug));
+  }
+  await env.DB.batch(stmts);
 
   return Response.json({ ok: true });
 }

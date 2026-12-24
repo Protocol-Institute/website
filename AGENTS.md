@@ -152,6 +152,8 @@ members/            /members — member directory (D1-backed, PIN auth). Filters
                     purpose: a /members/<slug> rewrite would collide with join/edit/dashboard
   dashboard/        /members/dashboard — includes "Programs you host" (from /api/members/me hosted_programs)
 admin/              /admin — admin panel (CF Access gated): pending members, directory, pending affiliations, Programs tab (create areas/programs)
+                    Directory editor has a Roles section (Partner, BDFX Contributor) writing member_roles via PATCH /api/admin/members `roles`;
+                    roles and the default-contributor rule live in functions/_shared/member-roles.js
 functions/          Cloudflare Pages Functions (API endpoints)
   assets/[[path]].js  R2 proxy — intercepts ALL /assets/* requests, serves from pi-assets R2 bucket
   _shared/tags.js   Canonical tag definitions — imported by all Workers

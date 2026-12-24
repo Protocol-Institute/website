@@ -33,6 +33,7 @@
       text-transform:uppercase; color:#8A8A8A; margin:1rem 0 0.5rem; grid-column:1/-1; }
     .edit-checkbox-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:0.35rem; grid-column:1/-1; }
     .edit-checkbox { font-size:0.82rem; display:flex; align-items:center; gap:0.4rem; }
+    .edit-role-note { grid-column:1/-1; font-size:0.78rem; color:#6A6A6A; margin:0; }
     .edit-actions { display:flex; gap:0.75rem; margin-top:1rem; grid-column:1/-1; align-items:center; }
     .tier-select { font-family:inherit; font-size:0.9rem; padding:0.4rem 0.6rem;
       border:1px solid #C8C5C0; background:#fff; }
@@ -424,6 +425,8 @@
     }).join('');
   }
 
+  function hasRole(m, role) { return (m.roles || '').split(',').includes(role); }
+
   function renderEditForm(m) {
     const tagChecks = EVENT_TAGS.map(k =>
       `<label class="edit-checkbox"><input type="checkbox" data-field="${k}" ${m[k] ? 'checked' : ''}> ${TAG_LABELS[k] || k}</label>`
@@ -455,17 +458,12 @@
         <label class="edit-checkbox"><input type="checkbox" data-field="welcome_sent" ${m.welcome_sent?'checked':''}> Welcome sent</label>
         <div class="edit-section-label">Event tags</div>
         <div class="edit-checkbox-grid">${tagChecks}</div>
-        <fieldset class="beta-preview admin-role-preview" disabled aria-label="BDFX role assignment preview">
-          <h3>BDFX roles</h3>
-          <p class="beta-preview-note">Beta -- to support in-development infrastructure.</p>
-          <div class="form-checkbox-group">
-            <label class="form-checkbox"><input type="checkbox"> BDFX Partner</label>
-            <label class="form-checkbox"><input type="checkbox"> BDFX Contributor</label>
-          </div>
-          <div class="beta-preview-actions">
-            <button type="button" class="form-btn form-btn--secondary" disabled>Update roles</button>
-          </div>
-        </fieldset>
+        <div class="edit-section-label">Roles</div>
+        <label class="edit-checkbox"><input type="checkbox" data-role="partner" ${hasRole(m, 'partner') ? 'checked' : ''}> Partner</label>
+        <label class="edit-checkbox"><input type="checkbox" data-role="bdfx-contributor" ${hasRole(m, 'bdfx-contributor') ? 'checked' : ''}> BDFX Contributor</label>
+        <p class="edit-role-note">${m.contributor_default
+          ? 'Already a BDFX Contributor by default (admin, Manager, Research Lead, host or Partner); the box grants it beyond that.'
+          : 'Partners, admins, Managers, Research Leads and hosts are BDFX Contributors by default. Tick to grant it to anyone else.'}</p>
         <div class="edit-actions">
           <button class="form-btn save-btn" data-slug="${esc(m.slug)}">Save changes</button>
           <button class="form-btn form-btn--secondary" onclick="cancelEdit()">Cancel</button>
@@ -493,10 +491,12 @@
     form.querySelectorAll('[data-field]').forEach(el => {
       updates[el.dataset.field] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : (el.value.trim() || null);
     });
+    const roles = {};
+    form.querySelectorAll('[data-role]').forEach(el => { roles[el.dataset.role] = el.checked; });
     const res = await fetch('/api/admin/members', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug, updates }),
+      body: JSON.stringify({ slug, updates, roles }),
     });
     const data = await res.json();
     const msg = document.getElementById('edit-msg-' + CSS.escape(slug));
@@ -505,7 +505,11 @@
       msg.className = 'form-msg form-msg--success';
       msg.textContent = 'Saved.';
       const member = allMembers.find(m => m.slug === slug);
-      if (member) Object.assign(member, updates);
+      if (member) {
+        Object.assign(member, updates);
+        member.roles = Object.keys(roles).filter(r => roles[r]).concat(
+          (member.roles || '').split(',').filter(r => r && !(r in roles))).join(',');
+      }
     } else {
       msg.className = 'form-msg form-msg--error';
       msg.textContent = data.error || 'Save failed.';
