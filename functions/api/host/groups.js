@@ -4,8 +4,11 @@
 import { authorizedApp, unauthorized } from '../../_shared/host-api.js';
 import { sessionVaryingJson } from '../../_shared/response.js';
 
+// Roles listed even with an empty roster. The site declares every member role (migration
+// 069); BDFX takes its partner set from `role:partner`. Contributor eligibility per fund
+// stays in BDFX.
 const BDFX_ROLES = new Map([
-  ['bdfx-partner', 'BDFX Partner'],
+  ['partner', 'Partners'],
   ['bdfx-contributor', 'BDFX Contributor'],
 ]);
 
