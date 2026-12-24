@@ -2,6 +2,16 @@
 
 *2026-12-24 · Decided by Venkat · Written from the BDFX session for the website session that builds it*
 
+> **Built (2026-12-24, Session 74), with these changes from the brief:**
+> - Everything runs on a separate Worker, `pi-auth` (`auth/`), at `auth.protocol-institute.org`, so all
+>   endpoints are on that origin: `POST /api/signing-requests`, `POST /api/signing-results/redeem`,
+>   `GET /api/people/<slug>/passkeys`, plus `GET /sign?r=`. Its custom domain is attached by `wrangler deploy`.
+> - The RP ID `auth.protocol-institute.org` is confirmed by Venkat.
+> - Rate limit: at most 20 pending requests per subject. The redeem response also returns `summary`,
+>   `client`, `instance`, `format`, `rp_id` and `origin`.
+> - The reference is now [authentication.md → Passkeys and action signing](authentication.md#passkeys-and-action-signing).
+> - Passkey login stays out of scope.
+
 ## Decision
 
 Build PI-managed passkeys and the **hosted signing ceremony** now, ahead of OIDC. The design is the one in

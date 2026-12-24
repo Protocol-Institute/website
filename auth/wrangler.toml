@@ -1,0 +1,25 @@
+# auth.protocol-institute.org: PI passkeys and hosted action signing (the WebAuthn relying party).
+# Deployed separately from the Pages site: `npx wrangler deploy` from this folder (not on git push).
+# The custom domain below is created, with its DNS record and certificate, on first deploy.
+# Never change RP_ID once production passkeys exist: credentials are bound to it.
+
+name = "pi-auth"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = false
+routes = [{ pattern = "auth.protocol-institute.org", custom_domain = true }]
+
+[vars]
+RP_ID = "auth.protocol-institute.org"
+ORIGIN = "https://auth.protocol-institute.org"
+SITE_ORIGIN = "https://protocol-institute.org"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pi-members"
+database_id = "a86730ae-27b8-41e7-b8d2-927efcada8e2"
+
+# Secrets (wrangler secret put, registered in ../../admin/keys.md):
+#   BDFX_SIGNING_SECRET  creates signing requests and redeems results (BDFX holds the same value)
+#   HOST_API_SECRET      read-only access to /api/people/<slug>/passkeys
+# Local dev: auth/.dev.vars (gitignored) with RP_ID=localhost, ORIGIN=http://localhost:8789, DEV=1.
