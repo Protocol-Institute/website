@@ -98,6 +98,8 @@ Publish issuer metadata at `/.well-known/openid-configuration` and OAuth metadat
 
 ## PI-managed passkeys and BDFX action signing
 
+> **2026-12-24: build first.** Venkat moved passkeys and the hosted signing ceremony ahead of OIDC. The first increment, with its endpoints, challenge format and acceptance tests, is in [passkey-signing-brief.md](passkey-signing-brief.md).
+
 PI can manage member passkey enrollment and revocation at `auth.protocol-institute.org` with the issuer hostname as the proposed WebAuthn relying-party ID. PI stores credential IDs, public keys, and lifecycle state. The authenticator holds the private key. Choose the RP ID before enrolling production keys, since credentials are scoped to it.
 
 Leveraging a PI passkey has two distinct uses. OIDC can report a recent passkey login or step-up using an agreed assurance policy and `auth_time`. That assertion describes authentication. The BDFX signing design also requires a fresh user-held signature bound to a particular action, including settlements, payment confirmations, and proxy actions. Preserve its silent device-key path for routine actions and its signed device-key enrollment. [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/) · [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html)
