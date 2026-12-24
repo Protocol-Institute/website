@@ -194,6 +194,15 @@
 PIMdEditor.attach(document.getElementById('bio-input'));
 </script>
 <script>
+    // Where to go after sign-in: a path on this site, or the passkey pages on auth.protocol-institute.org.
+    function safeReturn(returnTo) {
+      if (returnTo && returnTo.startsWith('/') && returnTo.indexOf('//') !== 0) return returnTo;
+      try {
+        if (returnTo && new URL(returnTo).origin === 'https://auth.protocol-institute.org') return returnTo;
+      } catch {}
+      return '/members';
+    }
+
 (function () {
   let userEmail = '';
 
@@ -236,7 +245,7 @@ PIMdEditor.attach(document.getElementById('bio-input'));
       const data = await meRes.json();
       if (data.member) {
         const returnTo = new URLSearchParams(window.location.search).get('return');
-        window.location.href = (returnTo && returnTo.startsWith('/') && returnTo.indexOf('//') !== 0) ? returnTo : '/members';
+        window.location.href = safeReturn(returnTo);
       } else if (data.pending) {
         showPending(data.email);
       }
@@ -309,7 +318,7 @@ PIMdEditor.attach(document.getElementById('bio-input'));
         const meData = await meRes.json();
         if (meData.member) {
           const returnTo = new URLSearchParams(window.location.search).get('return');
-          window.location.href = (returnTo && returnTo.startsWith('/') && returnTo.indexOf('//') !== 0) ? returnTo : '/members';
+          window.location.href = safeReturn(returnTo);
           return;
         }
         if (meData.pending) {
