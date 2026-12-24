@@ -361,6 +361,17 @@ export async function handle(request, env) {
     return ok ? personPasskeys(decodeURIComponent(m[1]), env) : unauthorized();
   }
 
+  // The profile editor on the main site reads the member's own passkey list (read-only, credentialed CORS).
+  if (path === '/api/me/passkeys' && method === 'GET' && request.headers.get('Origin') === env.SITE_ORIGIN) {
+    const member = await sessionMember(request, env);
+    const res = member ? await listOwn(member, env) : json({ error: 'Not signed in', code: 'signin' }, 401);
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', env.SITE_ORIGIN);
+    headers.set('Access-Control-Allow-Credentials', 'true');
+    headers.set('Vary', 'Cookie, Origin');
+    return new Response(res.body, { status: res.status, headers });
+  }
+
   if (path.startsWith('/api/me/') || path.startsWith('/api/sign/')) {
     if (method !== 'GET' && !sameOrigin(request, env)) return json({ error: 'Forbidden' }, 403);
     const member = await sessionMember(request, env);

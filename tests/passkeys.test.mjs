@@ -352,3 +352,21 @@ test('pages are served with a strict CSP and no framing', async () => {
   assert.match(r.res.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);
   assert.match(r.res.headers.get('Content-Security-Policy'), /script-src 'self'/);
 });
+
+test('the main site may read the member\'s own passkey list, and nothing else cross-origin', async () => {
+  await enroll();
+  const site = 'https://protocol-institute.org';
+  const get = (path, member) => handle(new Request(`${ORIGIN}${path}`, { headers: { Origin: site, ...(member ? { Cookie: cookieFor(member) } : {}) } }), env);
+  const r = await get('/api/me/passkeys', 'bdfx-test-ann');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), site);
+  assert.equal(r.headers.get('Access-Control-Allow-Credentials'), 'true');
+  assert.equal((await r.json()).passkeys.length, 1);
+  const anon = await get('/api/me/passkeys');
+  assert.equal(anon.status, 401);
+  assert.equal(anon.headers.get('Access-Control-Allow-Origin'), site);
+  const other = await handle(new Request(`${ORIGIN}/api/me/passkeys`, { headers: { Origin: 'https://blyg.protocol-institute.org', Cookie: cookieFor('bdfx-test-ann') } }), env);
+  assert.equal(other.headers.get('Access-Control-Allow-Origin'), null);
+  const sign = await get('/api/sign/x', 'bdfx-test-ann');
+  assert.equal(sign.headers.get('Access-Control-Allow-Origin'), null);
+});
