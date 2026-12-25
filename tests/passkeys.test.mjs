@@ -2,6 +2,7 @@
 // Run from the repo root: node --test tests/
 // A software authenticator (WebCrypto P-256) stands in for a real one, and node:sqlite stands in for D1.
 
+import { createHash } from 'node:crypto';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -44,6 +45,7 @@ beforeEach(async () => {
            CREATE TABLE cogergo_items (contributed_by_slug TEXT); CREATE TABLE cogergo_comments (member_slug TEXT);
            CREATE TABLE project_bdfx_enrollments (requested_by TEXT);`);
   db.exec(readFileSync(new URL('../db/migrations/075_member_uid.sql', import.meta.url), 'utf8'));
+  for (const m of ['076_oidc', '077_oauth_app_tokens']) db.exec(readFileSync(new URL(`../db/migrations/${m}.sql`, import.meta.url), 'utf8'));
   for (const [slug, email, name] of [['bdfx-test-ann', 'ann@example.test', 'Ann'], ['bdfx-test-bo', 'bo@example.test', 'Bo']]) {
     db.prepare('INSERT INTO members (slug, email, name) VALUES (?, ?, ?)').run(slug, email, name);
     db.prepare('INSERT INTO auth_pins VALUES (?, ?, ?)').run(`session:${email}`, await sha256hex(`tok-${slug}`), '2099-01-01T00:00:00Z');
@@ -449,4 +451,72 @@ test('passkey lookup accepts the uid, the slug and a retired slug', async () => 
 test('new passkeys use the uid as the WebAuthn user handle', async () => {
   const opts = await call('POST', '/api/me/passkeys/options', { member: 'bdfx-test-ann', body: {} });
   assert.equal(new TextDecoder().decode(b64urlDecode(opts.data.options.user.id)), uidOf('bdfx-test-ann'));
+});
+
+// ── bdfx-host/1: an OAuth app token with scope `signing` stands in for the fixed secret ─────
+
+async function appTokenFor(clientId, scope, redirect = 'https://other-bdfx.example.org/auth/callback') {
+  db.prepare(`INSERT OR IGNORE INTO oauth_clients (client_id, name, secret_hash, redirect_uris, scopes, owner, app_scopes)
+              VALUES (?, ?, 'x', ?, 'openid', 'tests', ?)`).run(clientId, clientId, JSON.stringify([redirect]), scope);
+  const token = 'apptoken-' + clientId + '-' + scope.replace(/\W/g, '') + '-xxxxxxxxxxxx';
+  db.prepare(`INSERT INTO oauth_app_tokens (token_hash, client_id, scope, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`)
+    .run(await sha256hex(token), clientId, scope, new Date().toISOString(), '2099-01-01T00:00:00Z');
+  return token;
+}
+
+test('app token with scope signing: requests, return URLs from the client\'s redirect origins, passkey lists', async () => {
+  await enroll();
+  const uid = db.prepare("SELECT uid FROM members WHERE slug = 'bdfx-test-ann'").get().uid;
+  const token = await appTokenFor('other-bdfx', 'signing');
+  const body = { format: 'pi-sign/2', subject: uid, instance: 'other', digest: DIGEST, summary: SUMMARY, expires_in: 120 };
+  const ok = await call('POST', '/api/signing-requests', { bearer: token, body: { ...body, return_url: 'https://other-bdfx.example.org/sign/return' } });
+  assert.equal(ok.status, 201, JSON.stringify(ok.data));
+  assert.equal(db.prepare('SELECT client FROM signing_requests WHERE id = ?').get(ok.data.request_id).client, 'other-bdfx', 'the signed client is the OAuth client id');
+  const elsewhere = await call('POST', '/api/signing-requests', { bearer: token, body: { ...body, return_url: 'https://bdfx.protocol-institute.org/sign/return' } });
+  assert.equal(elsewhere.status, 400, 'another client\'s return URL is refused');
+  const list = await call('GET', `/api/people/${uid}/passkeys`, { bearer: token });
+  assert.equal(list.status, 200); assert.equal(list.data.passkeys.length, 1);
+  assert.ok('revoked_at' in list.data.passkeys[0] && 'alg' in list.data.passkeys[0]);
+
+  const wrongScope = await appTokenFor('lookup-only', 'people:read');
+  assert.equal((await call('POST', '/api/signing-requests', { bearer: wrongScope, body })).status, 401);
+  assert.equal((await call('GET', `/api/people/${uid}/passkeys`, { bearer: wrongScope })).status, 401);
+});
+
+// ── host-sign/1 (migration 078) ─────────────────────────────────────────────
+
+const apply078 = () => db.exec(readFileSync(new URL('../db/migrations/078_host_sign.sql', import.meta.url), 'utf8'));
+
+test('migration 078 keeps an in-flight pi-sign/2 request intact, and it still signs and verifies', async () => {
+  const auth = await enroll();
+  const uid = uidOf('bdfx-test-ann');
+  const req = await newRequest({ format: 'pi-sign/2', subject: uid });
+  const before = db.prepare('SELECT * FROM signing_requests').all();
+  await assert.rejects(newRequest({ format: 'host-sign/1', subject: uid }), /CHECK constraint/, 'refused by the old CHECK before 078');
+  apply078();
+  assert.deepEqual(db.prepare('SELECT * FROM signing_requests').all(), before, 'every row and column copied unchanged');
+  const info = await call('GET', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann' });
+  const r = await call('POST', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann', body: { credential: await auth.assert(info.data.challenge) } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  db.prepare("UPDATE members SET slug = 'ann-after-078' WHERE slug = 'bdfx-test-ann'").run();
+  assert.equal(db.prepare('SELECT subject FROM signing_requests WHERE id = ?').get(req.data.request_id).subject, 'ann-after-078', 'the 075 rename trigger still reaches the rebuilt table');
+});
+
+test('host-sign/1: subject is the uid, v is host-sign/1, and the proof verifies against an independently built context', async () => {
+  apply078();
+  const auth = await enroll();
+  const uid = uidOf('bdfx-test-ann');
+  assert.equal((await newRequest({ format: 'host-sign/1', subject: 'bdfx-test-ann' })).status, 400, 'a slug is refused');
+  const req = await newRequest({ format: 'host-sign/1', subject: uid });
+  assert.equal(req.status, 201, JSON.stringify(req.data));
+  const info = await call('GET', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann' });
+  const r = await call('POST', `/api/sign/${req.data.request_id}`, { member: 'bdfx-test-ann', body: { credential: await auth.assert(info.data.challenge) } });
+  const p = (await call('POST', '/api/signing-results/redeem', { bearer: BDFX_SECRET, body: { result: new URL(r.data.redirect).searchParams.get('result') } })).data;
+  assert.equal(p.format, 'host-sign/1'); assert.equal(p.subject, uid);
+  // Built by hand, the way another implementation would: sorted keys, no whitespace.
+  const summary_hash = createHash('sha256').update(JSON.stringify({ lines: SUMMARY.lines.map(l => ({ label: l.label, value: l.value })), title: SUMMARY.title })).digest('hex');
+  const context = JSON.stringify({ client: 'bdfx', digest: DIGEST, instance: 'pi', nonce: p.nonce, request_id: req.data.request_id, subject: uid, summary_hash, v: 'host-sign/1' });
+  assert.equal(p.context, context);
+  await verifyAssertion({ authenticatorData: p.assertion.authenticator_data, clientDataJSON: p.assertion.client_data_json, signature: p.assertion.signature },
+    { challenge: createHash('sha256').update(context).digest('base64url'), origin: ORIGIN, rpId: RP_ID, publicKey: p.credential.public_key, signCount: 0 });
 });

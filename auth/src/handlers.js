@@ -13,23 +13,24 @@
 //   POST /api/sign/<request_id>         submit the assertion -> { redirect }
 //   POST /api/sign/<request_id>/cancel  -> { redirect }
 // Server-to-server (Authorization: Bearer):
-//   POST /api/signing-requests          BDFX_SIGNING_SECRET
-//   POST /api/signing-results/redeem    BDFX_SIGNING_SECRET
-//   GET  /api/people/<slug>/passkeys    BDFX_SIGNING_SECRET or HOST_API_SECRET
+//   POST /api/signing-requests          app token with scope `signing` (bdfx-host/1), or BDFX_SIGNING_SECRET
+//   POST /api/signing-results/redeem    the same
+//   GET  /api/people/<ref>/passkeys     the same, or HOST_API_SECRET
 // OpenID Connect provider (sign-in for apps): routes listed in ./oidc.js.
 
 import { getSession } from '../../functions/_shared/session.js';
 import {
   verifyRegistration, verifyAssertion, randomB64url, sha256hex, b64urlEncode, WebAuthnError,
 } from '../../functions/_shared/webauthn.js';
-import { canonicalJson, summaryError, summaryHash, signingContextFor, SIGN_FORMAT, SIGN_FORMATS } from '../../functions/_shared/signing.js';
+import { canonicalJson, summaryError, summaryHash, signingContextFor, SIGN_FORMAT, SIGN_FORMATS, UID_FORMATS } from '../../functions/_shared/signing.js';
 import { findMember, UID_PATTERN } from '../../functions/_shared/member-ids.js';
 
-// The signed subject: the slug in pi-sign/1, the permanent uid in pi-sign/2.
-const signedSubject = row => (row.format === 'pi-sign/2' ? row.subject_uid : row.subject);
+// The signed subject: the slug in pi-sign/1, the permanent uid in pi-sign/2 and host-sign/1.
+const signedSubject = row => (UID_FORMATS.includes(row.format) ? row.subject_uid : row.subject);
 const contextFor = row => signingContextFor(row.format || SIGN_FORMAT, { ...row, request_id: row.id, subject: signedSubject(row) });
 import { managePage, signPage, consentPage, errorPage, MANAGE_JS, SIGN_JS, CONSENT_JS, AUTH_CSS } from './pages.js';
 import * as oidc from './oidc.js';
+import { checkAppToken } from '../../functions/_shared/oauth.js';
 
 const REQUEST_TTL_MAX = 600, REQUEST_TTL_MIN = 60, RESULT_TTL = 120, REG_TTL = 300;
 const MAX_ACTIVE_PASSKEYS = 10, MAX_PENDING_REQUESTS = 20;
@@ -85,10 +86,21 @@ async function secretMatches(request, secret) {
   return d === 0;
 }
 
-/** The signing client authorized by this request's bearer secret, or null. */
+/**
+ * The signing client this request authenticates as, or null: a fixed secret (SIGNING_CLIENTS, the
+ * original path) or an OAuth app token with scope `signing` (bdfx-host/1), whose client id becomes
+ * the signed `client`. Return URLs: the client's fixed prefixes plus the origins of its
+ * registered redirect URIs.
+ */
 async function signingClient(request, env) {
-  for (const c of SIGNING_CLIENTS) if (await secretMatches(request, env[c.secretVar])) return c.client;
-  return null;
+  for (const c of SIGNING_CLIENTS) {
+    if (await secretMatches(request, env[c.secretVar])) return { client: c.client, prefixes: RETURN_URL_PREFIXES[c.client] || [] };
+  }
+  const t = await checkAppToken(request, env, 'signing');
+  if (t.error) return null;
+  const row = await env.DB.prepare('SELECT redirect_uris FROM oauth_clients WHERE client_id = ?').bind(t.client_id).first();
+  const origins = JSON.parse(row?.redirect_uris || '[]').map(u => new URL(u).origin + '/');
+  return { client: t.client_id, prefixes: [...new Set([...(RETURN_URL_PREFIXES[t.client_id] || []), ...origins])] };
 }
 
 async function sessionMember(request, env) {
@@ -187,31 +199,32 @@ async function revoke(member, id, env) {
 
 // ── server-to-server: signing requests ─────────────────────────────────────
 
-function returnUrlAllowed(client, url, env) {
-  const prefixes = [...(RETURN_URL_PREFIXES[client] || []), ...(env.DEV === '1' ? DEV_RETURN_URL_PREFIXES : [])];
+function returnUrlAllowed(signer, url, env) {
+  const prefixes = [...signer.prefixes, ...(env.DEV === '1' ? DEV_RETURN_URL_PREFIXES : [])];
   let u;
   try { u = new URL(url); } catch { return false; }
   if (u.username || u.password || u.hash) return false;
   return prefixes.some(p => u.href.startsWith(p));
 }
 
-async function createSigningRequest(client, request, env) {
+async function createSigningRequest(signer, request, env) {
+  const client = signer.client;
   const b = await readJson(request);
   if (!b) return bad('JSON body required');
   if (b.client !== undefined && b.client !== client) return bad('client does not match the credential');
   const format = b.format === undefined ? SIGN_FORMAT : b.format;
   if (!SIGN_FORMATS.includes(format)) return bad(`format must be one of ${SIGN_FORMATS.join(', ')}`);
   if (typeof b.subject !== 'string' || !b.subject) return bad('subject required');
-  // pi-sign/1 names the member by current slug, pi-sign/2 by permanent uid.
-  if (format === 'pi-sign/2' && !UID_PATTERN.test(b.subject)) return bad('pi-sign/2 subject must be the member uid');
+  // pi-sign/1 names the member by current slug; pi-sign/2 and host-sign/1 by permanent uid.
+  if (UID_FORMATS.includes(format) && !UID_PATTERN.test(b.subject)) return bad(`${format} subject must be the member uid`);
   if (typeof b.instance !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(b.instance)) return bad('instance must be 1-40 of a-z, 0-9, -');
   if (typeof b.digest !== 'string' || !/^[0-9a-f]{64}$/.test(b.digest)) return bad('digest must be 64 lowercase hex characters');
   const sErr = summaryError(b.summary);
   if (sErr) return bad(sErr);
-  if (typeof b.return_url !== 'string' || !returnUrlAllowed(client, b.return_url, env)) return bad('return_url is not allowed');
+  if (typeof b.return_url !== 'string' || !returnUrlAllowed(signer, b.return_url, env)) return bad('return_url is not allowed');
   const ttl = b.expires_in === undefined ? REQUEST_TTL_MAX : b.expires_in;
   if (!Number.isInteger(ttl) || ttl < REQUEST_TTL_MIN) return bad(`expires_in must be an integer of at least ${REQUEST_TTL_MIN}`);
-  const subject = await env.DB.prepare(`SELECT slug, uid FROM members WHERE ${format === 'pi-sign/2' ? 'uid' : 'slug'} = ?`)
+  const subject = await env.DB.prepare(`SELECT slug, uid FROM members WHERE ${UID_FORMATS.includes(format) ? 'uid' : 'slug'} = ?`)
     .bind(b.subject).first();
   if (!subject) return bad('unknown subject');
   const t = iso(now());
@@ -374,12 +387,12 @@ export async function handle(request, env) {
   if (method === 'POST' && path === '/oauth/revoke') return oidc.revokeToken(request, env);
 
   if (path === '/api/signing-requests' && method === 'POST') {
-    const client = await signingClient(request, env);
-    return client ? createSigningRequest(client, request, env) : unauthorized();
+    const signer = await signingClient(request, env);
+    return signer ? createSigningRequest(signer, request, env) : unauthorized();
   }
   if (path === '/api/signing-results/redeem' && method === 'POST') {
-    const client = await signingClient(request, env);
-    return client ? redeemResult(client, request, env) : unauthorized();
+    const signer = await signingClient(request, env);
+    return signer ? redeemResult(signer.client, request, env) : unauthorized();
   }
   let m = path.match(/^\/api\/people\/([^/]+)\/passkeys$/);
   if (m && method === 'GET') {

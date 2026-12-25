@@ -407,14 +407,11 @@ members' permanent ids as `sub`, and the site's own sign-in.
 
 The website publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource` naming this provider.
 **App credentials (migration 077).** A client registered with `app_scopes` can get a token for
-itself with `grant_type=client_credentials` (same client authentication, optional `scope`, no ID
-token, 10 minutes). The only app scope is `pi:people:read`, which unlocks
-`GET /api/v1/people/{ref}` on the website: any member, including private profiles (`url` null), by
-permanent id, current slug or retired slug, returning
-`{ id, uid, slug, name, url, photo, type, operator, groups }`. It is the OAuth form of the Host
-API's `people/{ref}`, per client and revocable, made for BDFX to check a member's authority at
-write time. Member tokens and app tokens are separate tables and never stand in for each other.
-Register an app-only client with `register-client.mjs <id> "<Name>" - - "<owner>" "pi:people:read"`.
+itself with `grant_type=client_credentials`: the same client authentication, an optional `scope`
+(default: every registered app scope), no ID token, and a 10-minute lifetime. The app scopes are the
+BDFX host contract's: `people:read`, `groups:read`, `projects:read`, `signing` (next section). Member
+tokens and app tokens live in separate tables and never stand in for each other. To register an
+app-only client: `register-client.mjs <id> "<Name>" - - "<owner>" "<app scopes>"`.
 
 On the website, `GET /api/v1/me` takes a bearer access token with `pi:self:read` and returns
 `{ id (uid), slug, name, url, photo, type, operator, groups }`. Errors are `problem+json` with an
@@ -448,6 +445,75 @@ turned on. A move is invisible to apps if the issuer URL and `sub` (the uid) sta
 
 Before production clients: run the OpenID Foundation conformance suite (Basic OP and config
 profiles), set the rotation schedule, and decide log retention for the `oauth_*` tables.
+
+## BDFX host contract (bdfx-host/1)
+
+BDFX attaches to a host site through this contract, agreed 2026-12-24 in
+[BDFX issue #2](https://github.com/Protocol-Institute/bdfx/issues/2). PI is the first host, and
+bdfx.protocol-institute.org uses the same contract as any other deployment. There is no PI-only
+path. Code: `functions/_shared/bdfx-host.js`, `functions/api/v1/{people,groups,host}`, and the
+signing routes in `auth/src/handlers.js`.
+
+**Rule for every change: plumbing only.** No change here may alter a record that BDFX has
+already logged. Person ids are `members.uid`. Signed formats stay verifiable permanently. The
+relying-party id stays `auth.protocol-institute.org`, because changing it would orphan every
+passkey. Refs, once issued, never change.
+
+**Discovery.** `GET https://protocol-institute.org/.well-known/bdfx-host`:
+
+| Field | PI value |
+|---|---|
+| `contract` | `bdfx-host/1` (BDFX refuses a major version it doesn't know) |
+| `name` | `Protocol Institute`, shown at sign-in and in passkey prompts |
+| `issuer` | `https://auth.protocol-institute.org`. OpenID Connect sign-in; its discovery document has the rest |
+| `people_endpoint` | `/api/v1/people/{ref}` |
+| `group_members_endpoint` | `/api/v1/groups/{group}/members` |
+| `projects_endpoint`, `units_endpoint` | `/api/v1/host/projects`, `/api/v1/host/units` |
+| `signing` | `{formats, rp_id, request_endpoint, redeem_endpoint, passkeys_endpoint}`. Optional: a host without it gets BDFX's own ceremony |
+
+**Credentials.** BDFX signs members in with OpenID Connect (`sub` = person id). For everything
+else it uses an app token (`client_credentials`).
+
+| Scope | Unlocks |
+|---|---|
+| `people:read` | `GET people/{ref}` → `{id, slug, name, type, operator, groups}` (required; `operator` is `null` for humans), plus `url` and `photo` |
+| `groups:read` | `GET groups/{group}/members` → `{group, members: [id…]}` |
+| `projects:read` | `GET host/projects` → `{projects: [{ref, title, ownerIds, unitRefs}]}`; `GET host/units` → `{units: [{ref, title, ownerIds}]}` |
+| `signing` | Creating and redeeming signing requests, and `GET people/{id}/passkeys` |
+
+**Semantics.**
+- **Lookups:** a `ref` may be an id, a slug or a retired slug, and always resolves to the same id.
+  `404` means no such person or group, `401`/`403` a credential problem, and anything else that the
+  host is unavailable (BDFX then refuses the action).
+- **Groups in the contract:** `admin`, `role:partner`, `role:bdfx-contributor`. PI also returns
+  `tier:*` and `hosts:*`, which BDFX ignores.
+- **Units:** owners come only from the units endpoint's `ownerIds`.
+- **Projects and units:** only active items are listed. Projects are every approved project;
+  enrollment is BDFX's own (`fund.enable`). Both are sent with `Cache-Control: private, max-age=60`.
+
+**Refs at PI (permanent).** Projects are `pi-project:<projects.id>`. Units are
+`pi-unit:<programs.slug>`: active programs of kind `sig`. Program slugs are the primary key, are
+never renamed and are never reissued.
+
+**Signing.** Formats:
+- `host-sign/1` is `pi-sign/2` under the contract's name: context
+  `{client, digest, instance, nonce, request_id, subject, summary_hash, v: "host-sign/1"}`,
+  subject = person id.
+- `pi-sign/2` stays accepted, and BDFX keeps verifying it permanently for entries already in its log.
+- With an app token, the signed `client` is the OAuth client id, and return URLs must sit on the
+  origins of that client's registered redirect URIs.
+- `instance` is chosen by BDFX per deployment. PI shows it in the prompt and keeps it bound to the client.
+- The redeemed result carries the expiry, which is not signed. BDFX refuses results that arrive after it.
+
+The passkey list includes revoked keys (`revoked_at`) and `alg`.
+
+**State at PI.** The endpoints are built.
+- **Migration 078** (the `host-sign/1` CHECK) is **held until BDFX's first voucher is recorded**.
+  It rebuilds `signing_requests`, so it must not run under live signing traffic.
+- Until 078 is applied, metadata advertises only `pi-sign/2`.
+- **The `bdfx` client** (callback `https://bdfx.protocol-institute.org/api/auth/callback`, app
+  scopes all four) is registered once BDFX's text and this one agree.
+- The fixed-secret paths (`HOST_API_SECRET`, `BDFX_SIGNING_SECRET`) stay until BDFX has switched.
 
 ## Known limitations and future improvements
 

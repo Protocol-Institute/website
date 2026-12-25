@@ -4,7 +4,7 @@
 //
 // For an app-only client (client_credentials, no member sign-in) give "-" for the redirect URIs
 // and "-" for the scopes, and the app scopes last, e.g.
-//   node scripts/oauth/register-client.mjs bdfx-app "BDFX (lookups)" - - "BDFX maintainers" "pi:people:read"
+//   node scripts/oauth/register-client.mjs bdfx-app "BDFX (lookups)" - - "BDFX maintainers" "people:read"
 //   e.g. node scripts/oauth/register-client.mjs bdfx-staging "BDFX (staging)" \
 //          https://bdfx-login-staging.protocol-institute.org/auth/callback "openid profile pi:self:read" "BDFX maintainers"
 //
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const [clientId, name, uris, scopes, owner, appScopes = ''] = process.argv.slice(2);
 const KNOWN = ['openid', 'profile', 'pi:self:read'];
-const KNOWN_APP = ['pi:people:read'];
+const KNOWN_APP = ['people:read', 'groups:read', 'projects:read', 'signing'];
 const fail = m => { console.error(m); process.exit(2); };
 if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(clientId || '')) fail('client_id: 2-40 of a-z, 0-9, -');
 if (!name) fail('name required');

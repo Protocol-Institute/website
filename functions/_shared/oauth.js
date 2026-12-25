@@ -12,8 +12,12 @@ export const SCOPES = {
 };
 
 // Scopes an app gets for itself (client_credentials, migration 077); never shown to members.
+// Names fixed by the BDFX host contract (bdfx-host/1, BDFX issue #2), not by PI.
 export const APP_SCOPES = {
-  'pi:people:read': "Look up any member's name, slug and groups by permanent id or slug",
+  'people:read': "Look up any member's name, slug, type and groups by permanent id or slug",
+  'groups:read': 'List the members of a group',
+  'projects:read': 'List active approved projects and research groups with their owners',
+  signing: 'Create and redeem passkey signing requests, and read members\' passkey public keys',
 };
 
 export const ACCESS_TOKEN_TTL = 600;   // seconds; no refresh tokens in the pilot

@@ -220,7 +220,7 @@ js/
                       (links + tagged projects) and a host-only edit link. The HTML holds fallbacks only — never hand-edit those
                       blocks; c3po's patcher rewrites only the Meeting Archive section
 auth/               **Separate Worker `pi-auth` at auth.protocol-institute.org** (Session 74): PI's OpenID Connect provider (sign-in for apps,
-                    auth/src/oidc.js, migrations 076-077 (077 = app credentials for GET /api/v1/people/{ref}), scripts/oauth/*, tests/oidc.test.mjs; docs/authentication.md "Sign-in for apps"), PI passkeys and the hosted signing
+                    auth/src/oidc.js, migrations 076-078 (077 app credentials; 078 host-sign/1, HELD until BDFX first voucher), BDFX host contract bdfx-host/1 (functions/_shared/bdfx-host.js; docs/authentication.md), scripts/oauth/*, tests/oidc.test.mjs; docs/authentication.md "Sign-in for apps"), PI passkeys and the hosted signing
                     ceremony for BDFX (the WebAuthn RP ID, permanent). Deploys with `npx wrangler deploy` from auth/, NOT on push;
                     custom domain attached by wrangler. Uses pi-members D1 and the shared pi_session cookie. Secrets BDFX_SIGNING_SECRET,
                     HOST_API_SECRET. Shared code: functions/_shared/webauthn.js (verifier, no deps) and signing.js (format pi-sign/1 —

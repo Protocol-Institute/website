@@ -118,8 +118,8 @@ export const developerContract = {
       get: {
         operationId: 'getPerson',
         summary: "Any member's current name, slug and groups, for an app acting as itself",
-        description: 'ref is the permanent member id, the current slug or a retired slug. Members with private profiles are included (url is null). Needs an app token (client_credentials) with pi:people:read.',
-        security: [{ piApp: ['pi:people:read'] }],
+        description: 'ref is the permanent member id, the current slug or a retired slug. Members with private profiles are included (url is null). Needs an app token (client_credentials) with people:read.',
+        security: [{ piApp: ['people:read'] }],
         parameters: [{ name: 'ref', in: 'path', required: true, schema: text }],
         responses: {
           200: response('The member', 'application/json', {
@@ -131,7 +131,7 @@ export const developerContract = {
             },
           }),
           401: response('Missing, invalid or expired token', 'application/problem+json', problem),
-          403: response('Token lacks pi:people:read', 'application/problem+json', problem),
+          403: response('Token lacks people:read', 'application/problem+json', problem),
           404: response('No such member', 'application/problem+json', problem),
         },
       },
@@ -144,7 +144,7 @@ export const developerContract = {
         description: 'App credentials (client_credentials) at auth.protocol-institute.org, for clients registered with app scopes.',
         flows: { clientCredentials: {
           tokenUrl: 'https://auth.protocol-institute.org/oauth/token',
-          scopes: { 'pi:people:read': "Look up any member's name, slug and groups" },
+          scopes: { 'people:read': "Look up any member's name, slug and groups" },
         } },
       },
       piOAuth: {

@@ -10,6 +10,10 @@ import { handle } from '../auth/src/handlers.js';
 import { onRequestGet as v1me } from '../functions/api/v1/me.js';
 import { onRequestGet as v1person } from '../functions/api/v1/people/[ref].js';
 import { hostPerson, PERSON_COLUMNS } from '../functions/_shared/host-api.js';
+import { onRequestGet as v1groupMembers } from '../functions/api/v1/groups/[group]/members.js';
+import { onRequestGet as v1projects } from '../functions/api/v1/host/projects.js';
+import { onRequestGet as v1units } from '../functions/api/v1/host/units.js';
+import { onRequestGet as bdfxHostMeta } from '../functions/.well-known/bdfx-host.js';
 import { b64urlEncode, b64urlDecode, sha256, sha256hex } from '../functions/_shared/webauthn.js';
 
 const ORIGIN = 'https://auth.example.test';
@@ -37,10 +41,10 @@ beforeEach(async () => {
              is_public INTEGER DEFAULT 1, is_admin INTEGER DEFAULT 0, tier TEXT DEFAULT 'member', owner_email TEXT);
            CREATE TABLE auth_pins (email TEXT PRIMARY KEY, pin_hash TEXT, expires_at TEXT);
            CREATE TABLE signing_requests (id TEXT PRIMARY KEY, subject TEXT);
-           CREATE TABLE projects (id INTEGER PRIMARY KEY, lead_slug TEXT, status TEXT); CREATE TABLE project_team (member_slug TEXT, approved_by TEXT);
+           CREATE TABLE projects (id INTEGER PRIMARY KEY, title TEXT, lead_slug TEXT, status TEXT); CREATE TABLE project_team (member_slug TEXT, approved_by TEXT);
            CREATE TABLE project_programs (project_id INTEGER, program_slug TEXT, status TEXT);
            CREATE TABLE project_challenges (linked_by TEXT); CREATE TABLE program_hosts (program_slug TEXT, member_slug TEXT);
-           CREATE TABLE programs (slug TEXT, kind TEXT, status TEXT);
+           CREATE TABLE programs (slug TEXT, title TEXT, kind TEXT, status TEXT, sort_order INTEGER DEFAULT 0);
            CREATE TABLE member_roles (member_slug TEXT, role TEXT); CREATE TABLE challenges (posed_by_slug TEXT, communicated_by_slug TEXT);
            CREATE TABLE cogergo_items (contributed_by_slug TEXT); CREATE TABLE cogergo_comments (member_slug TEXT);
            CREATE TABLE passkey_challenges (member_slug TEXT); CREATE TABLE member_passkeys (member_slug TEXT);
@@ -55,7 +59,7 @@ beforeEach(async () => {
   db.prepare("INSERT INTO member_roles VALUES ('ann', 'partner')").run();
   db.prepare(`INSERT INTO oauth_clients (client_id, name, secret_hash, redirect_uris, scopes, owner) VALUES (?, ?, ?, ?, ?, ?)`)
     .run('bdfx', 'BDFX', await sha256hex(SECRET), JSON.stringify([APP]), 'openid profile pi:self:read', 'tests');
-  db.prepare(`INSERT INTO oauth_clients (client_id, name, secret_hash, redirect_uris, scopes, owner, app_scopes) VALUES (?, ?, ?, '[]', '', 'tests', 'pi:people:read')`)
+  db.prepare(`INSERT INTO oauth_clients (client_id, name, secret_hash, redirect_uris, scopes, owner, app_scopes) VALUES (?, ?, ?, '[]', '', 'tests', 'people:read groups:read projects:read')`)
     .run('app', 'Lookup app', await sha256hex(APP_SECRET));
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   key = { ...(await crypto.subtle.exportKey('jwk', pair.privateKey)), kid: 'k1' };
@@ -133,7 +137,7 @@ test('discovery describes the provider', async () => {
   assert.equal(d.token_endpoint, ORIGIN + '/oauth/token');
   assert.deepEqual(d.code_challenge_methods_supported, ['S256']);
   assert.deepEqual(d.grant_types_supported, ['authorization_code', 'client_credentials']);
-  assert.ok(d.scopes_supported.includes('pi:people:read'));
+  assert.ok(d.scopes_supported.includes('people:read'));
 });
 
 test('full flow: consent, code, tokens, ID token, userinfo and /api/v1/me', async () => {
@@ -316,7 +320,7 @@ const appToken = (form = {}, headers = basic('app', APP_SECRET)) => call('POST',
 test('app credentials: a lookup client gets a token and reads any member by uid, slug or retired slug', async () => {
   const t = await appToken();
   assert.equal(t.status, 200, JSON.stringify(t.data));
-  assert.equal(t.data.scope, 'pi:people:read'); assert.equal(t.data.id_token, undefined);
+  assert.equal(t.data.scope, 'people:read groups:read projects:read', 'all registered app scopes by default'); assert.equal(t.data.id_token, undefined);
   const tok = t.data.access_token;
   const byUid = await person(uidOf('ann'), tok);
   assert.equal(byUid.status, 200);
@@ -368,4 +372,49 @@ test('Host API person: id is the permanent id; slug and uid alongside', async ()
   const row = db.prepare(`SELECT ${PERSON_COLUMNS} FROM members WHERE slug = 'ann'`).get();
   const p = await hostPerson(env, row, SITE);
   assert.equal(p.id, uidOf('ann')); assert.equal(p.uid, p.id); assert.equal(p.slug, 'ann');
+});
+
+// ── bdfx-host/1: metadata, group listing, projects and units ─────────────────
+
+const appGet = (fn, url, token, params = {}) => fn({ request: new Request(SITE + url, { headers: token ? { Authorization: `Bearer ${token}` } : {} }), env, params });
+
+test('bdfx-host metadata names the contract, the host and every endpoint', async () => {
+  const d = await (await bdfxHostMeta()).json();
+  assert.equal(d.contract, 'bdfx-host/1'); assert.equal(d.name, 'Protocol Institute');
+  assert.equal(d.issuer, 'https://auth.protocol-institute.org');
+  for (const k of ['people_endpoint', 'group_members_endpoint', 'projects_endpoint', 'units_endpoint']) assert.match(d[k], /^https:\/\/protocol-institute\.org\/api\/v1\//);
+  assert.equal(d.signing.rp_id, 'auth.protocol-institute.org');
+  assert.ok(d.signing.formats.includes('pi-sign/2'));
+});
+
+test('group listing: ids only, contributor default included, unknown names 404, scope enforced', async () => {
+  db.prepare("INSERT INTO members (email, slug, name, type) VALUES ('ai@example.test', 'bot', 'Bot', 'ai')").run();
+  db.prepare("INSERT INTO member_roles VALUES ('bo', 'bdfx-contributor')").run();
+  const tok = (await appToken()).data.access_token;
+  const get = async g => { const r = await appGet(v1groupMembers, `/api/v1/groups/${g}/members`, tok, { group: g }); return { status: r.status, data: await r.json() }; };
+  assert.deepEqual((await get('admin')).data.members, [uidOf('ann')]);
+  assert.deepEqual((await get('role:partner')).data.members, [uidOf('ann')]);
+  assert.deepEqual((await get('role:bdfx-contributor')).data.members.sort(), [uidOf('ann'), uidOf('bo')].sort(), 'admin by default, bo by row, AI never');
+  assert.deepEqual((await get('role:nobody-has-this')).data.members, []);
+  assert.equal((await get('everyone')).status, 404);
+  const narrow = (await appToken({ scope: 'people:read' })).data.access_token;
+  assert.equal((await appGet(v1groupMembers, '/api/v1/groups/admin/members', narrow, { group: 'admin' })).status, 403);
+});
+
+test('projects and units: permanent refs, uid owners, only active approved items, active units only', async () => {
+  db.exec(`INSERT INTO programs (slug, title, kind, status, sort_order) VALUES ('drg', 'Distributed Robotics', 'sig', 'active', 1),
+             ('old', 'Old Group', 'sig', 'past', 2), ('pibowrimo', 'PiBoWriMo', 'workshop', 'active', 3);
+           INSERT INTO program_hosts VALUES ('drg', 'bo'), ('drg', 'ann');
+           INSERT INTO projects (id, title, lead_slug, status) VALUES (7, 'Stigsim', 'bo', 'approved'), (8, 'Pending thing', 'ann', 'pending');
+           INSERT INTO project_programs VALUES (7, 'drg', 'approved'), (7, 'old', 'approved'), (7, 'pibowrimo', 'approved');`);
+  const tok = (await appToken()).data.access_token;
+  const { projects } = await (await appGet(v1projects, '/api/v1/host/projects', tok)).json();
+  assert.deepEqual(projects, [{ ref: 'pi-project:7', title: 'Stigsim', ownerIds: [uidOf('bo')], unitRefs: ['pi-unit:drg'] }]);
+  const { units } = await (await appGet(v1units, '/api/v1/host/units', tok)).json();
+  assert.deepEqual(units, [{ ref: 'pi-unit:drg', title: 'Distributed Robotics', ownerIds: [uidOf('ann'), uidOf('bo')].sort() }]);
+  db.prepare("UPDATE members SET slug = 'bo-renamed' WHERE slug = 'bo'").run();
+  assert.deepEqual((await (await appGet(v1projects, '/api/v1/host/projects', tok)).json()).projects[0].ownerIds, [uidOf('bo-renamed')], 'a rename changes nothing');
+  assert.equal((await appGet(v1units, '/api/v1/host/units', null)).status, 401);
+  const narrow = (await appToken({ scope: 'groups:read' })).data.access_token;
+  assert.equal((await appGet(v1projects, '/api/v1/host/projects', narrow)).status, 403);
 });
