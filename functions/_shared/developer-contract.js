@@ -114,9 +114,39 @@ export const developerContract = {
         },
       },
     },
+    '/people/{ref}': {
+      get: {
+        operationId: 'getPerson',
+        summary: "Any member's current name, slug and groups, for an app acting as itself",
+        description: 'ref is the permanent member id, the current slug or a retired slug. Members with private profiles are included (url is null). Needs an app token (client_credentials) with pi:people:read.',
+        security: [{ piApp: ['pi:people:read'] }],
+        parameters: [{ name: 'ref', in: 'path', required: true, schema: text }],
+        responses: {
+          200: response('The member', 'application/json', {
+            type: 'object', required: ['id', 'uid', 'slug', 'name', 'type', 'groups'], properties: {
+              id: { type: 'string', description: 'Permanent member id.' }, uid: { type: 'string', description: 'Same as id.' },
+              slug: text, name: text, url: nullableText, photo: nullableText,
+              type: { type: 'string', enum: ['human', 'ai'] }, operator: nullableText,
+              groups: { type: 'array', items: text, description: 'admin, tier:<tier>, role:<name>, hosts:<program>' },
+            },
+          }),
+          401: response('Missing, invalid or expired token', 'application/problem+json', problem),
+          403: response('Token lacks pi:people:read', 'application/problem+json', problem),
+          404: response('No such member', 'application/problem+json', problem),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
+      piApp: {
+        type: 'oauth2',
+        description: 'App credentials (client_credentials) at auth.protocol-institute.org, for clients registered with app scopes.',
+        flows: { clientCredentials: {
+          tokenUrl: 'https://auth.protocol-institute.org/oauth/token',
+          scopes: { 'pi:people:read': "Look up any member's name, slug and groups" },
+        } },
+      },
       piOAuth: {
         type: 'oauth2',
         description: 'Sign-in for apps at auth.protocol-institute.org (OpenID Connect discovery: https://auth.protocol-institute.org/.well-known/openid-configuration).',

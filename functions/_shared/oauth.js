@@ -11,6 +11,11 @@ export const SCOPES = {
   'pi:self:read': 'See your Protocol Institute roles and groups',
 };
 
+// Scopes an app gets for itself (client_credentials, migration 077); never shown to members.
+export const APP_SCOPES = {
+  'pi:people:read': "Look up any member's name, slug and groups by permanent id or slug",
+};
+
 export const ACCESS_TOKEN_TTL = 600;   // seconds; no refresh tokens in the pilot
 
 export const scopeList = s => String(s || '').split(' ').filter(Boolean);
@@ -37,6 +42,22 @@ export async function checkAccessToken(request, env, need) {
     .bind(row.member_uid).first();
   if (!member) return { error: 'invalid_token', status: 401 };
   return { member, client_id: row.client_id, scope: scopeList(row.scope) };
+}
+
+/**
+ * Check an app token (client_credentials, migration 077): { client_id, scope } for a live token
+ * of an active client, else { error, status } as checkAccessToken. Member tokens don't count here.
+ */
+export async function checkAppToken(request, env, need) {
+  const m = (request.headers.get('Authorization') || '').match(/^Bearer ([A-Za-z0-9_-]{20,200})$/);
+  if (!m) return { error: 'invalid_request', status: 401, bare: !request.headers.get('Authorization') };
+  const row = await env.DB.prepare(
+    `SELECT t.client_id, t.scope, t.expires_at, t.revoked_at, c.disabled_at
+       FROM oauth_app_tokens t JOIN oauth_clients c ON c.client_id = t.client_id WHERE t.token_hash = ?`
+  ).bind(await sha256hex(m[1])).first();
+  if (!row || row.revoked_at || row.disabled_at || row.expires_at <= new Date().toISOString()) return { error: 'invalid_token', status: 401 };
+  if (need && !scopeList(row.scope).includes(need)) return { error: 'insufficient_scope', status: 403, scope: need };
+  return { client_id: row.client_id, scope: scopeList(row.scope) };
 }
 
 /** The RFC 6750 challenge for a failed check, as a problem+json response. */

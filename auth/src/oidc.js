@@ -1,6 +1,7 @@
 // PI's OpenID Connect provider (migration 076). Pilot scope, by design:
 //   - confidential clients registered by hand (scripts/oauth/register-client.mjs); no dynamic registration
-//   - authorization code flow only, PKCE S256 and nonce required, response_mode=query
+//   - authorization code flow, PKCE S256 and nonce required, response_mode=query; and
+//     client_credentials for app-to-app lookups (migration 077: app_scopes, oauth_app_tokens)
 //   - opaque access tokens (ACCESS_TOKEN_TTL), ES256 ID tokens, no refresh tokens
 //   - members sign in with the site's email code (the shared pi_session cookie); sub = members.uid
 // Unsupported on purpose for now: refresh tokens, public clients, request objects, PAR, max_age,
@@ -13,7 +14,7 @@
 //   GET  /consent?r=<id>                  consent page (member)
 //   GET  /api/oauth/requests/<id>         what the consent page shows (member)
 //   POST /api/oauth/requests/<id>         { decision: allow|deny } -> { redirect } (member)
-//   POST /oauth/token                     code -> access_token + id_token (client auth)
+//   POST /oauth/token                     code -> access_token + id_token; or client_credentials -> app token (client auth)
 //   GET|POST /oauth/userinfo              bearer access token -> claims
 //   POST /oauth/revoke                    RFC 7009 (client auth)
 //   GET  /api/me/apps                     the member's connected apps
@@ -21,7 +22,7 @@
 
 import { getSession } from '../../functions/_shared/session.js';
 import { randomB64url, sha256, sha256hex, b64urlEncode } from '../../functions/_shared/webauthn.js';
-import { SCOPES, ACCESS_TOKEN_TTL, scopeList, checkAccessToken } from '../../functions/_shared/oauth.js';
+import { SCOPES, APP_SCOPES, ACCESS_TOKEN_TTL, scopeList, checkAccessToken } from '../../functions/_shared/oauth.js';
 
 export const CODE_TTL = 60, REQUEST_TTL = 600, ID_TOKEN_TTL = 300;
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
@@ -45,7 +46,7 @@ async function loadClient(env, clientId) {
   if (typeof clientId !== 'string' || !clientId) return null;
   const c = await env.DB.prepare('SELECT * FROM oauth_clients WHERE client_id = ? AND disabled_at IS NULL').bind(clientId).first();
   if (!c) return null;
-  return { ...c, redirect_uris: JSON.parse(c.redirect_uris), scopes: scopeList(c.scopes) };
+  return { ...c, redirect_uris: JSON.parse(c.redirect_uris), scopes: scopeList(c.scopes), app_scopes: scopeList(c.app_scopes) };
 }
 
 function withParams(uri, params) {
@@ -92,10 +93,10 @@ export function discovery(env) {
     userinfo_endpoint: `${iss}/oauth/userinfo`,
     jwks_uri: `${iss}/.well-known/jwks.json`,
     revocation_endpoint: `${iss}/oauth/revoke`,
-    scopes_supported: Object.keys(SCOPES),
+    scopes_supported: [...Object.keys(SCOPES), ...Object.keys(APP_SCOPES)],
     response_types_supported: ['code'],
     response_modes_supported: ['query'],
-    grant_types_supported: ['authorization_code'],
+    grant_types_supported: ['authorization_code', 'client_credentials'],
     subject_types_supported: ['public'],
     id_token_signing_alg_values_supported: ['ES256'],
     token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
@@ -271,7 +272,8 @@ export async function token(request, env) {
   if (!form) return oauthError('invalid_request', 'use application/x-www-form-urlencoded');
   const { client, error } = await clientFromRequest(request, env, form);
   if (error) return error;
-  if (form.get('grant_type') !== 'authorization_code') return oauthError('unsupported_grant_type', 'only authorization_code is supported');
+  if (form.get('grant_type') === 'client_credentials') return appToken(env, client, form);
+  if (form.get('grant_type') !== 'authorization_code') return oauthError('unsupported_grant_type', 'use authorization_code or client_credentials');
   const code = form.get('code') || '';
   const codeHash = await sha256hex(code);
   const row = code && await env.DB.prepare('SELECT * FROM oauth_codes WHERE code_hash = ?').bind(codeHash).first();
@@ -310,6 +312,21 @@ export async function token(request, env) {
   return json({ access_token: accessToken, token_type: 'Bearer', expires_in: ACCESS_TOKEN_TTL, scope: row.scope, id_token: idToken });
 }
 
+// client_credentials: the app acts as itself. Only scopes registered in app_scopes; no ID token.
+async function appToken(env, client, form) {
+  if (!client.app_scopes.length) return oauthError('unauthorized_client', 'this client has no app scopes');
+  const asked = form.has('scope') ? scopeList(form.get('scope')) : client.app_scopes;
+  if (!asked.length || asked.some(s => !(s in APP_SCOPES) || !client.app_scopes.includes(s))) {
+    return oauthError('invalid_scope', 'request only the app scopes registered for this client');
+  }
+  const scope = [...new Set(asked)].join(' ');
+  const accessToken = randomB64url(32);
+  const t = iso(new Date());
+  await env.DB.prepare('INSERT INTO oauth_app_tokens (token_hash, client_id, scope, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(await sha256hex(accessToken), client.client_id, scope, t, plus(ACCESS_TOKEN_TTL)).run();
+  return json({ access_token: accessToken, token_type: 'Bearer', expires_in: ACCESS_TOKEN_TTL, scope });
+}
+
 function profileClaims(member, scopes) {
   return scopes.includes('profile') ? { name: member.name, preferred_username: member.slug } : {};
 }
@@ -331,8 +348,11 @@ export async function revokeToken(request, env) {
   if (error) return error;
   const value = form.get('token');
   if (!value) return oauthError('invalid_request', 'token is required');
-  await env.DB.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND client_id = ? AND revoked_at IS NULL')
-    .bind(iso(new Date()), await sha256hex(value), client.client_id).run();
+  const t = iso(new Date()), hash = await sha256hex(value);
+  for (const table of ['oauth_tokens', 'oauth_app_tokens']) {
+    await env.DB.prepare(`UPDATE ${table} SET revoked_at = ? WHERE token_hash = ? AND client_id = ? AND revoked_at IS NULL`)
+      .bind(t, hash, client.client_id).run();
+  }
   return new Response(null, { status: 200, headers: NO_STORE });
 }
 

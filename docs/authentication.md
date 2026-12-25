@@ -231,12 +231,12 @@ const response = await fetch('https://protocol-institute.org/api/host/session', 
 
 A 401 from the session endpoint means the app cannot establish or revalidate the Institute session. A 401 from the other endpoints means the bearer credential was rejected. For access, ask the website maintainers to provision the app's server-side secret.
 
-`person` is `{ id, uid, slug, name, url, photo, type, operator, operator_uid, groups }`:
-- `uid` is the permanent member id (migration 075). **Store this.** Slugs can be renamed.
-- `slug` is the current slug. `id` is also the slug, kept for existing clients; it will become the
-  uid once BDFX reads `uid`.
+`person` is `{ id, uid, slug, name, url, photo, type, operator, operator_uid, operator_slug, groups }`:
+- `id` is the permanent member id (migration 075), and `uid` repeats it. **Store this.** Slugs can be
+  renamed. Until 2026-12-24 `id` held the slug; BDFX already read `uid`, so the switch broke nothing.
+- `slug` is the current slug, for display and links.
 - `url` is the public profile page, or `null` when `is_public = 0`.
-- `operator` / `operator_uid` are the slug and uid of the human who manages an AI record (from `owner_email`).
+- `operator` (and `operator_uid`, the same value) is the permanent id of the human who manages an AI record (from `owner_email`); `operator_slug` is their slug.
 - `groups` lists the member's groups:
   - `admin` (`is_admin`);
   - `tier:<tier>`;
@@ -277,7 +277,7 @@ The planned budget is for planning. Available balances and financial records
 come from BDFX.
 
 The Host API project response includes only `ref` (`pi-project:<id>`, stable across
-slug changes), `slug`, `title`, `ownerIds` (the current PI project lead's slug, if present), `owners` (the same people as `{id, uid, name}`; store `uid`),
+slug changes), `slug`, `title`, `ownerIds` (the current PI project lead's permanent id, if present), `owners` (the same people as `{id, uid, slug, name}`, with `id` = `uid`),
 and `enrollment: { status, fundRef }`. It excludes review notes and budget details.
 PI project-team membership does not grant BDFX fund permissions. The route uses
 app authorization and does not require an Institute browser session.
@@ -400,12 +400,22 @@ members' permanent ids as `sub`, and the site's own sign-in.
 | `GET /.well-known/jwks.json` | Public signing keys |
 | `GET /oauth/authorize` | Start sign-in. An unknown client or unregistered redirect URI gets an error page, never a redirect |
 | `GET /consent?r=` | Consent page. Its decision is a same-origin `POST /api/oauth/requests/<id>` |
-| `POST /oauth/token` | Exchange a code (single use: a second use revokes the tokens the first produced) |
+| `POST /oauth/token` | Exchange a code (single use: a second use revokes the tokens the first produced), or `client_credentials` for an app token |
 | `GET /oauth/userinfo` | Claims for an access token |
 | `POST /oauth/revoke` | RFC 7009 token revocation |
 | `GET /api/me/apps`, `POST /api/me/apps/<id>/revoke` | Members' connected apps, listed on the passkeys page. Disconnecting revokes consent and tokens |
 
 The website publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource` naming this provider.
+**App credentials (migration 077).** A client registered with `app_scopes` can get a token for
+itself with `grant_type=client_credentials` (same client authentication, optional `scope`, no ID
+token, 10 minutes). The only app scope is `pi:people:read`, which unlocks
+`GET /api/v1/people/{ref}` on the website: any member, including private profiles (`url` null), by
+permanent id, current slug or retired slug, returning
+`{ id, uid, slug, name, url, photo, type, operator, groups }`. It is the OAuth form of the Host
+API's `people/{ref}`, per client and revocable, made for BDFX to check a member's authority at
+write time. Member tokens and app tokens are separate tables and never stand in for each other.
+Register an app-only client with `register-client.mjs <id> "<Name>" - - "<owner>" "pi:people:read"`.
+
 On the website, `GET /api/v1/me` takes a bearer access token with `pi:self:read` and returns
 `{ id (uid), slug, name, url, photo, type, operator, groups }`. Errors are `problem+json` with an
 RFC 6750 `WWW-Authenticate` challenge. A token stops working at once when it is revoked, its

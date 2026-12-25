@@ -27,9 +27,9 @@ export const unauthorized = () => sessionVaryingJson({ error: 'Unauthorized' }, 
 export const notFound = () => sessionVaryingJson({ error: 'Not found' }, { status: 404 });
 
 /**
- * A member as an app sees them: id (the slug), name, the public profile URL when the
- * profile is public, the photo URL, whether the record is an AI, the slug of the human
- * who answers for an AI record, and the member's groups.
+ * A member as an app sees them: id (the permanent member id, also given as uid), slug, name,
+ * the public profile URL when the profile is public, the photo URL, whether the record is an
+ * AI, the id of the human who answers for an AI record, and the member's groups.
  *
  * Groups: `admin` (is_admin), `tier:<tier>`, `role:<name>` (member_roles), and
  * `hosts:<program>` (program_hosts).
@@ -57,15 +57,16 @@ export async function hostPerson(env, row, siteOrigin) {
   const photo = row.photo_r2_key && !row.photo_r2_key.startsWith('private/')
     ? `${siteOrigin}/assets/${row.photo_r2_key}` : null;
   return {
-    id: row.slug,     // the slug, kept for existing clients; store `uid` instead
-    uid: row.uid,     // permanent (migration 075)
+    id: row.uid,      // permanent member id (migration 075); was the slug until 2026-12-24
+    uid: row.uid,     // same value, kept for clients that read uid
     slug: row.slug,
     name: row.name,
     url: row.is_public ? `${siteOrigin}/members/profile?slug=${encodeURIComponent(row.slug)}` : null,
     photo,
     type: row.type === 'ai' ? 'ai' : 'human',
-    operator: operator?.slug ?? null,
-    operator_uid: operator?.uid ?? null,
+    operator: operator?.uid ?? null,       // permanent id of the human who answers for an AI record
+    operator_uid: operator?.uid ?? null,   // same value
+    operator_slug: operator?.slug ?? null,
     groups,
   };
 }

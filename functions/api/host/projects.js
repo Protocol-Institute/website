@@ -20,8 +20,8 @@ export async function onRequestGet({ request, env }) {
       ref: `pi-project:${row.id}`,
       slug: row.slug,
       title: row.title,
-      ownerIds: row.owner_slug ? [row.owner_slug] : [],
-      owners: row.owner_slug ? [{ id: row.owner_slug, uid: row.owner_uid, name: row.owner_name }] : [],
+      ownerIds: row.owner_uid ? [row.owner_uid] : [],
+      owners: row.owner_slug ? [{ id: row.owner_uid, uid: row.owner_uid, slug: row.owner_slug, name: row.owner_name }] : [],
       enrollment: { status: row.status, fundRef: row.fund_ref },
     })),
   });

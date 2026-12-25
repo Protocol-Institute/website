@@ -8,12 +8,15 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handle } from '../auth/src/handlers.js';
 import { onRequestGet as v1me } from '../functions/api/v1/me.js';
+import { onRequestGet as v1person } from '../functions/api/v1/people/[ref].js';
+import { hostPerson, PERSON_COLUMNS } from '../functions/_shared/host-api.js';
 import { b64urlEncode, b64urlDecode, sha256, sha256hex } from '../functions/_shared/webauthn.js';
 
 const ORIGIN = 'https://auth.example.test';
 const SITE = 'https://protocol-institute.org';
 const APP = 'https://bdfx.example.test/callback';
 const SECRET = 'app-secret-' + 'x'.repeat(40);
+const APP_SECRET = 'lookup-secret-' + 'y'.repeat(40);
 const migration = n => readFileSync(new URL(`../db/migrations/${n}.sql`, import.meta.url), 'utf8');
 
 function d1(db) {
@@ -44,6 +47,7 @@ beforeEach(async () => {
            CREATE TABLE project_bdfx_enrollments (requested_by TEXT);`);
   db.exec(migration('075_member_uid'));
   db.exec(migration('076_oidc'));
+  db.exec(migration('077_oauth_app_tokens'));
   for (const [slug, name, admin] of [['ann', 'Ann Example', 1], ['bo', 'Bo Example', 0]]) {
     db.prepare('INSERT INTO members (email, slug, name, is_admin) VALUES (?, ?, ?, ?)').run(`${slug}@example.test`, slug, name, admin);
     db.prepare('INSERT INTO auth_pins VALUES (?, ?, ?)').run(`session:${slug}@example.test`, await sha256hex(`tok-${slug}`), '2099-01-01T00:00:00Z');
@@ -51,6 +55,8 @@ beforeEach(async () => {
   db.prepare("INSERT INTO member_roles VALUES ('ann', 'partner')").run();
   db.prepare(`INSERT INTO oauth_clients (client_id, name, secret_hash, redirect_uris, scopes, owner) VALUES (?, ?, ?, ?, ?, ?)`)
     .run('bdfx', 'BDFX', await sha256hex(SECRET), JSON.stringify([APP]), 'openid profile pi:self:read', 'tests');
+  db.prepare(`INSERT INTO oauth_clients (client_id, name, secret_hash, redirect_uris, scopes, owner, app_scopes) VALUES (?, ?, ?, '[]', '', 'tests', 'pi:people:read')`)
+    .run('app', 'Lookup app', await sha256hex(APP_SECRET));
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   key = { ...(await crypto.subtle.exportKey('jwk', pair.privateKey)), kid: 'k1' };
   env = { DB: d1(db), ORIGIN, SITE_ORIGIN: SITE, RP_ID: 'auth.example.test', OIDC_SIGNING_KEYS: JSON.stringify([key]) };
@@ -126,7 +132,8 @@ test('discovery describes the provider', async () => {
   assert.equal(d.issuer, ORIGIN);
   assert.equal(d.token_endpoint, ORIGIN + '/oauth/token');
   assert.deepEqual(d.code_challenge_methods_supported, ['S256']);
-  assert.deepEqual(d.grant_types_supported, ['authorization_code']);
+  assert.deepEqual(d.grant_types_supported, ['authorization_code', 'client_credentials']);
+  assert.ok(d.scopes_supported.includes('pi:people:read'));
 });
 
 test('full flow: consent, code, tokens, ID token, userinfo and /api/v1/me', async () => {
@@ -299,4 +306,66 @@ test('sub is the permanent id and survives a slug rename', async () => {
   const after = await getCode();
   const claims = await verifyIdToken((await exchange(after.code, after.verifier)).data.id_token);
   assert.equal(claims.sub, m.id); assert.equal(claims.preferred_username, 'ann-renamed');
+});
+
+// ── app credentials (client_credentials, migration 077) ─────────────────────
+
+const person = (ref, token) => v1person({ request: new Request(SITE + '/api/v1/people/' + ref, { headers: token ? { Authorization: `Bearer ${token}` } : {} }), env, params: { ref } });
+const appToken = (form = {}, headers = basic('app', APP_SECRET)) => call('POST', '/oauth/token', { form: { grant_type: 'client_credentials', ...form }, headers });
+
+test('app credentials: a lookup client gets a token and reads any member by uid, slug or retired slug', async () => {
+  const t = await appToken();
+  assert.equal(t.status, 200, JSON.stringify(t.data));
+  assert.equal(t.data.scope, 'pi:people:read'); assert.equal(t.data.id_token, undefined);
+  const tok = t.data.access_token;
+  const byUid = await person(uidOf('ann'), tok);
+  assert.equal(byUid.status, 200);
+  const p = await byUid.json();
+  assert.equal(p.id, uidOf('ann')); assert.equal(p.uid, p.id); assert.equal(p.slug, 'ann'); assert.equal(p.name, 'Ann Example');
+  assert.ok(p.groups.includes('admin') && p.groups.includes('role:partner'));
+  assert.equal((await (await person('ann', tok)).json()).id, p.id);
+  db.prepare("UPDATE members SET slug = 'ann-two' WHERE slug = 'ann'").run();
+  assert.equal((await (await person('ann', tok)).json()).slug, 'ann-two', 'retired slug resolves');
+  db.prepare("UPDATE members SET is_public = 0 WHERE slug = 'bo'").run();
+  const bo = await (await person('bo', tok)).json();
+  assert.equal(bo.url, null, 'private members are included without a profile URL');
+  assert.equal((await person('nobody', tok)).status, 404);
+});
+
+test('app credentials: scopes and clients', async () => {
+  assert.equal((await appToken({}, basic())).data.error, 'unauthorized_client', 'a client without app scopes');
+  assert.equal((await appToken({ scope: 'openid' })).data.error, 'invalid_scope');
+  assert.equal((await appToken({ scope: 'pi:self:read' })).data.error, 'invalid_scope');
+  assert.equal((await appToken({}, basic('app', 'wrong'))).status, 401);
+  const { challenge } = await pkce();
+  const page = await call('GET', authorizeUrl({ client_id: 'app' }, challenge), { member: 'ann' });
+  assert.equal(page.location, null, 'an app-only client cannot sign members in');
+});
+
+test('app tokens and member tokens do not substitute for each other', async () => {
+  const app = (await appToken()).data.access_token;
+  assert.equal((await me(app)).status, 401, 'an app token is not a member');
+  const c = await getCode();
+  const member = (await exchange(c.code, c.verifier)).data.access_token;
+  assert.equal((await person('ann', member)).status, 401, 'a member token cannot look people up');
+  assert.equal((await person('ann', null)).status, 401);
+});
+
+test('app tokens: expiry, revocation and disabling the client', async () => {
+  let tok = (await appToken()).data.access_token;
+  db.prepare("UPDATE oauth_app_tokens SET expires_at = '2000-01-01T00:00:00Z'").run();
+  assert.equal((await person('ann', tok)).status, 401);
+  tok = (await appToken()).data.access_token;
+  assert.equal((await call('POST', '/oauth/revoke', { form: { token: tok }, headers: basic('app', APP_SECRET) })).status, 200);
+  assert.equal((await person('ann', tok)).status, 401);
+  tok = (await appToken()).data.access_token;
+  db.prepare("UPDATE oauth_clients SET disabled_at = '2026-12-24T00:00:00Z' WHERE client_id = 'app'").run();
+  assert.equal((await person('ann', tok)).status, 401);
+  assert.equal((await appToken()).status, 401);
+});
+
+test('Host API person: id is the permanent id; slug and uid alongside', async () => {
+  const row = db.prepare(`SELECT ${PERSON_COLUMNS} FROM members WHERE slug = 'ann'`).get();
+  const p = await hostPerson(env, row, SITE);
+  assert.equal(p.id, uidOf('ann')); assert.equal(p.uid, p.id); assert.equal(p.slug, 'ann');
 });
