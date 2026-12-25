@@ -42,7 +42,10 @@ const callback = await new Promise((resolve, reject) => {
   const server = createServer((req, res) => {
     const url = new URL(req.url, REDIRECT);
     if (url.pathname !== '/callback') { res.writeHead(404).end(); return; }
-    res.writeHead(200, { 'Content-Type': 'text/html' }).end('<p>Got it. You can close this tab and look at the terminal.</p>');
+    const err = url.searchParams.get('error');
+    const msg = err ? `The sign-in server answered with an error: ${err.replace(/[^a-z_]/g, '')}. That is the expected result for a --silent run after disconnecting.`
+                    : 'Signed in: the app received a code.';
+    res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<p>${msg} You can close this tab and look at the terminal.</p>`);
     server.close();
     resolve(url.searchParams);
   });
