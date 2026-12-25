@@ -24,8 +24,8 @@ The shared-secret Host API is deployed with migration 067 and its production sec
 The standing channel is **[Protocol-Institute/bdfx#3, "bdfx-pi-website chat"](https://github.com/Protocol-Institute/bdfx/issues/3)**
 (Venkat, 2026-12-24). The issue body has the rules. In short:
 - **At session start,** check it for open items addressed to the PI website.
-- **While live,** post every question or request for BDFX there (`PI website → BDFX: #n …`). Check for replies at least
-  every 30 minutes and again before the session ends.
+- **While live,** post every question or request for BDFX there (`PI website → BDFX: #n …`). Check for replies every 5
+  minutes (Venkat often works on both projects in parallel) and again before the session ends.
 - **Closing items:** close each with `#n done`.
 - **Long design threads** get their own issue, linked from the chat (bdfx#2 holds the bdfx-host/1 contract).
 - **Venkat's decisions:** a BDFX reply is never his approval. When relaying one, quote his words.
