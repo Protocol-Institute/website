@@ -19,6 +19,18 @@ Codex and Claude Code share the work flexibly. Either can pick up a workstream. 
 
 The shared-secret Host API is deployed with migration 067 and its production secret provisioned for the dedicated BDFX login staging Worker. PR #27 adds BDFX project enrollment groundwork; migration 068 (project_bdfx_enrollments) is applied to production (Session 74), so `/api/host/projects` answers. Enrollment rows are written by hand until the editor UI exists. The project editor, member profile editor, and admin console contain disabled beta previews for BDFX enrollment, classifications, passkeys, and app access.
 
+## Talking to the BDFX agent
+
+The standing channel is **[Protocol-Institute/bdfx#3, "bdfx-pi-website chat"](https://github.com/Protocol-Institute/bdfx/issues/3)**
+(Venkat, 2026-12-24). The issue body has the rules. In short:
+- **At session start,** check it for open items addressed to the PI website.
+- **While live,** post every question or request for BDFX there (`PI website → BDFX: #n …`). Check for replies at least
+  every 30 minutes and again before the session ends.
+- **Closing items:** close each with `#n done`.
+- **Long design threads** get their own issue, linked from the chat (bdfx#2 holds the bdfx-host/1 contract).
+- **Venkat's decisions:** a BDFX reply is never his approval. When relaying one, quote his words.
+- **Secrets:** never post them; name the key-store variable only.
+
 ## What this is
 
 A plain HTML/CSS/JS website for the Protocol Institute at **protocol-institute.org**. No build step, no framework, no dependencies — just static files served by Cloudflare Pages.
@@ -512,9 +524,10 @@ To recover when the automatic path has genuinely failed, run `./deploy.sh` (opti
 
 1. Read `status.md` — review active and upcoming items from the last session.
 2. Confirm you are on `main` (`git branch --show-current`).
-3. Check for open c3po PRs (`gh pr list --repo Protocol-Institute/website`) — review per the checklist in [Governance & workflow](#governance--workflow) and merge if clean.
-4. Run `git status` — `research-groups/*/index.html` should be clean. Dirty SIG pages with no corresponding open PR meant a broken push flow historically (see [Who opens the PR](#who-opens-the-pr)); that's fixed, so treat it now as a signal that something regenerated locally and never pushed. Review and commit by hand rather than waiting for a PR.
-5. Briefly summarize: any active items from `status.md` that are ready to work on.
+3. Check [bdfx#3](https://github.com/Protocol-Institute/bdfx/issues/3) (the BDFX chat) for open items addressed to the PI website.
+4. Check for open c3po PRs (`gh pr list --repo Protocol-Institute/website`) — review per the checklist in [Governance & workflow](#governance--workflow) and merge if clean.
+5. Run `git status` — `research-groups/*/index.html` should be clean. Dirty SIG pages with no corresponding open PR meant a broken push flow historically (see [Who opens the PR](#who-opens-the-pr)); that's fixed, so treat it now as a signal that something regenerated locally and never pushed. Review and commit by hand rather than waiting for a PR.
+6. Briefly summarize: any active items from `status.md` that are ready to work on.
 
 ---
 
