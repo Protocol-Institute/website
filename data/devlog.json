@@ -2767,6 +2767,52 @@
           "html": "Uncommitted work from 2026-12-01: anonymous read-only routes <code>/api/v1/projects</code>, <code>/programs</code>, their <code>{slug}</code> details, <code>/members/{slug}</code> and <code>/api/v1/openapi.json</code>. One definition object (<code>functions/_shared/developer-contract.js</code>) drives both the discovery document and the member column allowlist, so the two cannot drift. Each record is built as one <code>json_object</code> in SQL, so a resource and its visible relationships come from one snapshot. Relationship fields include only members with <code>is_public = 1</code>, and this filter runs <em>before</em> filtering and pagination, so a hidden member never shows up through a count or a page boundary. Project and program reads are limited to the research realm by <code>projects.realm</code> and the program's primary area. Cursors are base64url <code>[filter signature, last slug]</code>, and a cursor reused under different filters is rejected with a 400. Verified: the in-memory check script passes; the real queries run read-only against production (60 projects, 29 programs, every program has a primary area); and <code>wrangler pages dev</code> routes <code>openapi.json.js</code> to <code>/api/v1/openapi.json</code>. Open: no CORS headers yet, so browser clients on other origins can't call it; no photo URLs; no slug aliases. Not pushed: a push publishes the routes."
         }
       ]
+    },
+    {
+      "id": 74,
+      "sort_key": 74.0,
+      "label": "Session 74",
+      "title": "Member roles for BDFX, permanent member ids, PI sign-in for apps, and the BDFX host contract",
+      "date": "2026-12-24",
+      "time_pt": "",
+      "tracks": [
+        "member-directory",
+        "api-auth",
+        "operations"
+      ],
+      "costs_usd": {},
+      "vector_counts": {},
+      "deployed": true,
+      "items": [
+        {
+          "title": "Member roles: the website declares, BDFX reads",
+          "html": "<p>The site is the source of truth for every member role and right; BDFX treats the Host API's groups as fact. <b>Team</b> is the label and <b>admin</b> the permission: the admin PATCH keeps <code>team_core</code> equal to <code>is_admin</code> (migration 069). Managers are tier <code>team</code>. Partners are a <code>member_roles</code> row (Ben Mayhew, Spencer Norwick). <code>role:bdfx-contributor</code> is derived for human admins, Managers, Research Leads, program hosts and Partners (<code>contributorDefaultSql</code> in <code>functions/_shared/member-roles.js</code>), plus explicit rows. Research Leads are computed: admin-declared, or hosting an active research group, or leading an approved roadmap project (option A, migration 074). The admin console's Roles section writes <code>member_roles</code>; none of these can be self-set.</p>"
+        },
+        {
+          "title": "Permanent member ids (migration 075)",
+          "html": "<p><code>members.uid</code> (<code>pim_</code> + 20 hex) is assigned by trigger and immutable. It is the id every app stores: Host API <code>id</code>, OIDC <code>sub</code>, v1 people. Slugs come from names and may be renamed. A trigger moves every slug-holding column, because only three FKs cascade; the test caught <code>projects.lead_slug</code> not moving. Old slugs go to <code>member_slug_history</code> and are never reissued. <b>Any new column holding a member slug must be added to <code>members_slug_rename</code></b>, which migration 078 recreates verbatim. <code>findMember</code> resolves a uid, a slug or a retired slug. <code>pi-sign/1</code> (subject = slug) is frozen, and <code>pi-sign/2</code> signs the uid.</p>"
+        },
+        {
+          "title": "PI's own OpenID Connect provider (option C), not a library",
+          "html": "<p>The provider lives in the <code>pi-auth</code> Worker (<code>auth/src/oidc.js</code>, migration 076). Options were weighed against Better Auth and managed providers, and C was chosen for the pilot because it has no dependencies, uses uids as <code>sub</code> and reuses the site's PIN login.</p><ul><li><b>Clients and flow:</b> confidential clients registered by hand; authorization code with PKCE S256 and a required nonce; ES256 ID tokens (<code>OIDC_SIGNING_KEYS</code>, rotated with <code>scripts/oauth/signing-key.mjs</code>); opaque 10-minute access tokens stored hashed.</li><li><b>Refresh tokens:</b> none, by design. BDFX asked not to hold members' long-lived tokens.</li><li><b>Members:</b> consent is asked once per app, with a Connected apps list and disconnect. A single-use code used twice revokes the tokens it issued.</li><li><b>Fragility thresholds:</b> written down in <code>docs/authentication.md</code>: refresh tokens, public clients, dynamic registration, logout propagation, PAR/DPoP, or D1 read replicas mean moving to a library. Keeping the issuer URL and <code>sub</code> makes that move invisible to apps.</li><li><b>Testing:</b> Venkat's live test with <code>scripts/oauth/live-test.mjs</code> passed against production.</li></ul>"
+        },
+        {
+          "title": "App credentials (migration 077)",
+          "html": "<p>Clients with <code>app_scopes</code> get tokens for themselves through <code>client_credentials</code>, stored in <code>oauth_app_tokens</code>, separate from member tokens so neither can stand in for the other. This is the per-client, revocable, standard form of the Host API's shared secret. It exists because PI is meant to run the standard BDFX deployment, not a PI-only one (Venkat's correction: bdfx.org hosts the open-source release, and PI is its first customer).</p>"
+        },
+        {
+          "title": "BDFX host contract bdfx-host/1",
+          "html": "<p>Agreed with the BDFX session in bdfx#2 and written into both projects' docs, then cross-checked. Everything BDFX needs from any host:</p><ul><li><b>Discovery:</b> <code>/.well-known/bdfx-host</code>.</li><li><b>Sign-in:</b> OIDC.</li><li><b>Scopes:</b> <code>people:read</code>, <code>groups:read</code>, <code>projects:read</code>, <code>signing</code>.</li><li><b>Endpoints:</b> <code>/api/v1/people/{ref}</code>, <code>/api/v1/groups/{group}/members</code>, <code>/api/v1/host/projects</code>, <code>/api/v1/host/units</code>. Responses are objects, never bare arrays.</li><li><b>Refs:</b> permanent: <code>pi-project:&lt;id&gt;</code> and <code>pi-unit:&lt;program slug&gt;</code> (program slugs are primary keys and never renamed). BDFX switched before any project fund existed, so no old-style ref was ever logged.</li><li><b>Signing:</b> optional host signing is a contract capability (option B), with BDFX's own ceremony as the fallback. <code>host-sign/1</code> is <code>pi-sign/2</code> under the contract's name, and BDFX verifies <code>pi-sign/2</code> permanently.</li><li><b>Governing rule:</b> plumbing only. No logged record changes, and the relying-party id stays <code>auth.protocol-institute.org</code>.</li></ul>"
+        },
+        {
+          "title": "Migration 078 held; switch in January",
+          "html": "<p>078 widens the signing-format CHECK by rebuilding <code>signing_requests</code>. The 075 rename trigger is dropped and recreated verbatim, because Node's SQLite refused the rename while the trigger pointed at a missing table. It was verified on Node SQLite and on local D1 with production data, and in-flight rows were copied unchanged. It is held until BDFX records its first voucher, so nothing moves under live signing. BDFX's sign-in switch is approved for early January. After that the Host API, <code>HOST_API_SECRET</code>, <code>BDFX_SIGNING_SECRET</code> and BDFX's <code>HOST_DB</code> binding can go.</p>"
+        },
+        {
+          "title": "Cross-project channel and the second client",
+          "html": "<p>The standing BDFX ↔ PI website chat is <a href=\"https://github.com/Protocol-Institute/bdfx/issues/3\">bdfx#3</a>: post queries there, check every 5 minutes while live, number and close items, and quote Venkat when relaying an approval. Session start now checks it. The Blygger studio will use the same sign-in for members posting to blyg.protocol-institute.org. Its plan got a pointer to the standard path (blygger-spec#61), and the gaps PI must fill first are listed in <code>docs/developer-api-plan.md</code>.</p>"
+        }
+      ]
     }
   ]
 }
