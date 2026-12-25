@@ -142,5 +142,9 @@ For rollback, disable BDFX's client and revoke its grants independently of other
 - Select the provider, issuer storage, and PIN bridge after the staging prototype proves session isolation, stable subject mapping, code redemption, and revocation.
 - Agree on precisely when PI logout ends app sessions, how soon clients observe changes, and whether the pilot needs refresh tokens.
 - Confirm the production BDFX callback, grant owners, rotation and incident responsibilities, and the migration path for Blyg or other existing Host API consumers.
+- **Second client: the Blygger studio at blyg.protocol-institute.org** (Venkat, 2026-12-24). It will use PI sign-in so that permitted members can post to the PI blyg under their own byline. Its plan of record is `blygger-spec/docs/multi-author-plan.md` (repo `blygger/blygger-spec`). Section 3 now points to this site's `docs/authentication.md` and to the standard path: OIDC, uids as person ids, and app-credential lookups (blygger-spec#61). It hasn't built anything against PI yet. Before it does, PI needs three things:
+  1. a `blyg-author` role in `ASSIGNABLE_ROLES` (`functions/_shared/member-roles.js`);
+  2. a v1 list of grantable groups, replacing `GET /api/host/groups`;
+  3. a registered client, with a callback on blyg.protocol-institute.org and scopes `openid profile` plus `people:read groups:read`.
 
 The first deliverable is a staging BDFX instance that signs in through PI and uses the published versioned API for its identity, projects, and research groups, with its PI database binding removed.
